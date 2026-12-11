@@ -9,7 +9,7 @@ ViPER4Android's audio engine and interface on iOS, inside a VLC-based player.
 
 Two ways to use it:
 
-| | Without jailbreak (`.ipa` / `.tipa`) | With a jailbreak (optional tweak, experimental) |
+| | Without jailbreak (`.ipa`) | With a jailbreak (optional tweak, experimental) |
 |---|---|---|
 | What is processed | Audio played by ViPER Player | The whole system mix (every app) |
 | Where ViPER runs | Inside ViPER Player; iOS applies the volume after it | Inside `mediaserverd`, the system audio server, aiming to run before the volume |
@@ -18,7 +18,6 @@ Two ways to use it:
 ## Install
 
 - **Sideload**: download `ViPER-Player-v<version>.ipa` from the [releases](../../releases) (AltStore, SideStore, Sideloadly). Requires iOS 14 or later.
-- **TrollStore**: install `ViPER-Player-v<version>.tipa`.
 - **Media**: put your files in the *ViPER Player* folder — Finder (Mac), iTunes file sharing (Windows) or the Files app (On My iPhone → ViPER Player).
 - **ViPER files**: DDC profiles (`.vdc`), convolver kernels (`.wav`/`.irs`) and presets (`.json`) are imported from **ViPER → Settings → Files**.
 - **Jailbreak tweak** (rootless or roothide, iOS 15+): the tweak is bundled in the app. Open **ViPER → system-audio button** (iPhone with waves), choose *roothide* or *rootless*, open the package in Sileo, Zebra or Filza, respring, then turn on **Process system audio**. The same `.deb` files are on the release page.
@@ -104,7 +103,7 @@ open vlc-ios/VLC.xcworkspace   # scheme VLC-iOS
 
 Tweak: install [roothide/theos](https://github.com/roothide/theos), then `cd jailbreak && make package THEOS_PACKAGE_SCHEME=roothide` (or `rootless`).
 
-CI (`.github/workflows/build.yml`) builds the `.ipa`, `.tipa` and both `.deb` packages on every push to `main` and publishes them on the release named after `VERSION` (e.g. `v1.2`).
+CI (`.github/workflows/build.yml`) builds the `.ipa` and both `.deb` packages on every push to `main` and publishes them on the release named after `VERSION` (e.g. `v1.2`).
 
 ## Credits and licenses
 

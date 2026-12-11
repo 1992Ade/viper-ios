@@ -123,7 +123,6 @@ jobs:
           V=$(cat VERSION)
           grep -qx "Version: $V" jailbreak/control || { echo "jailbreak/control version != VERSION"; exit 1; }
           zip -qry "ViPER-Player-v$V.ipa" Payload
-          cp "ViPER-Player-v$V.ipa" "ViPER-Player-v$V.tipa"
           ls "Payload/ViPER Player.app" | grep -E "\.deb$|^(en|fr|ja)\.lproj$"
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "Payload/ViPER Player.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/ViPER Player.app/Info.plist"
@@ -136,7 +135,6 @@ jobs:
           name: ViPER-Player
           path: |
             ViPER-Player-v*.ipa
-            ViPER-Player-v*.tipa
             ViPER-Player-System-v*.deb
 
       - name: Release
@@ -145,11 +143,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=$(cat VERSION)
-          FILES="ViPER-Player-v$V.ipa ViPER-Player-v$V.tipa ViPER-Player-System-v$V-roothide.deb ViPER-Player-System-v$V-rootless.deb"
+          FILES="ViPER-Player-v$V.ipa ViPER-Player-System-v$V-roothide.deb ViPER-Player-System-v$V-rootless.deb"
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" $FILES --clobber
           else
             gh release create "v$V" $FILES --target "$GITHUB_SHA" \
               --title "ViPER Player v$V" \
-              --notes "ViPER Player v$V. Sideload the .ipa (AltStore, Sideloadly) or install the .tipa with TrollStore. Jailbreak (optional, experimental): enable system-wide processing from the app (ViPER tab, system-audio button), or install the roothide/rootless .deb from here."
+              --notes "ViPER Player v$V. Sideload the .ipa (AltStore, SideStore, Sideloadly). Jailbreak (optional, experimental): enable system-wide processing from the app (ViPER tab, system-audio button), or install the roothide/rootless .deb from here."
           fi

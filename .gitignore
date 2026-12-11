@@ -5,3 +5,5 @@ Payload/
 build.log
 .DS_Store
 Resources/Tweak/
+Standalone/Assets.xcassets/AppIcon.appiconset/
+Standalone/ViPER4iOS.xcodeproj/

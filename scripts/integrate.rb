@@ -113,10 +113,14 @@ end
 
 # --- Jailbreak tweak packages shipped inside the app (copied by CI into
 #     Resources/Tweak; the app hands them to Sileo/Zebra/Filza).
-Dir[File.join(ROOT, 'Resources', 'Tweak', '*.deb')].sort.each do |path|
+# Stored as opaque ".payload" files: Xcode treats a .deb (an ar archive) as a
+# static library and strips it while copying, rewriting it in BSD ar format,
+# which dpkg cannot read ("bad deb" in Sileo).
+Dir[File.join(ROOT, 'Resources', 'Tweak', '*.payload')].sort.each do |path|
   next if viper_group.files.any? { |f| f.real_path.to_s == path }
   ref = viper_group.new_reference(path)
   ref.source_tree = '<absolute>'
+  ref.last_known_file_type = 'file'
   target.resources_build_phase.add_file_reference(ref)
 end
 
@@ -214,20 +218,18 @@ if text.include?('UIColor(0xFF8800)')
              .gsub('orangeDarkAccent: UIColor(0xD57200)', 'orangeDarkAccent: UIColor(0x6100ED)')
   File.write(theme, text)
 end
-# Hard-coded orange in ObjC and interface files (mini player progress bar,
-# migration spinner, onboarding text).
-{
-  'Sources/Extensions/UIKit/UIColor+Presets.m' =>
-    [['colorWithRed:1.0f green:(132.0f/255.0f) blue:0.0f', 'colorWithRed:(138.0f/255.0f) green:(92.0f/255.0f) blue:1.0f']],
-  'Sources/Playback/Player/MiniPlayer-iOS/AudioMiniPlayer.xib' =>
-    [['red="1" green="0.53333333329999999" blue="0.0"', 'red="0.5412" green="0.3608" blue="1"']],
-  'Sources/Media Library/VLCMigrationViewController.xib' =>
-    [['red="1" green="0.53333333329999999" blue="0.0"', 'red="0.5412" green="0.3608" blue="1"']],
-}.each do |rel, subs|
-  path = File.join(VLC, rel)
-  text = File.read(path)
-  subs.each { |from, to| text = text.gsub(from, to) }
-  File.write(path, text)
+# Hard-coded orange: onboarding text colour (ObjC), and every orange colour
+# in the interface files ("Learn more" button, mini player progress bar,
+# migration screen, selection overlays…).
+presets = File.join(VLC, 'Sources', 'Extensions', 'UIKit', 'UIColor+Presets.m')
+text = File.read(presets)
+File.write(presets, text.gsub('colorWithRed:1.0f green:(132.0f/255.0f) blue:0.0f',
+                              'colorWithRed:(138.0f/255.0f) green:(92.0f/255.0f) blue:1.0f'))
+orange = /red="(?:1|0\.9\d*)" green="0\.[4-6]\d*" blue="0(?:\.[01]\d*)?"/
+Dir[File.join(VLC, 'Sources', '**', '*.{xib,storyboard}')].each do |path|
+  text = File.read(path, encoding: 'UTF-8')
+  next unless text =~ orange
+  File.write(path, text.gsub(orange, 'red="0.5412" green="0.3608" blue="1"'))
 end
 
 # "Learn more" and the first-launch guide end on a VLC donation page:

@@ -298,7 +298,7 @@
 /* iOS additions */
 "label_pre_gain" = "前级增益";
 "system_mode_title" = "系统级处理";
-"system_mode_desc" = "需要已越狱并安装 ViPER Player 插件的设备。启用后，ViPER 会在系统音频服务器中处理所有应用的声音，并像 Android 一样在应用音量之前处理，播放器内置引擎将被绕过。";
+"system_mode_desc" = "需要已越狱并安装 ViPER 插件的设备。启用后，ViPER 设置将直接应用于系统，对所有应用生效。播放器内置引擎将被绕过。";
 "system_mode_enable" = "处理系统音频";
 "system_tweak_missing" = "未检测到插件";
 "system_tweak_section" = "越狱插件";
@@ -308,7 +308,7 @@
 "system_format_unsupported" = "不支持的格式";
 "system_peak_in" = "输入峰值";
 "system_peak_out" = "输出峰值";
-"system_peak_hint" = "播放一些内容并调节音量：如果输入峰值不变，说明 ViPER 像 Android 一样在音量之前进行处理。";
+"system_peak_hint" = "播放一些内容并调节音量：如果输入峰值不变，说明 ViPER 在音量之前处理声音。";
 "system_target" = "处理的音频单元";
 "system_target_auto" = "自动（混音器）";
 "system_target_output" = "输出单元";
@@ -321,11 +321,12 @@
 "status_yes" = "是";
 "status_no" = "否";
 "status_silence" = "静音";
-"pre_gain_hint" = "未越狱时需要：iOS 在 ViPER 之后才应用音量，因此效果没有余量，低音或清晰度会被压扁。降低前级增益可为它们提供与 Android 中等音量时相同的余量；请调高手机音量来补偿。";
-"pre_gain_hint_system" = "系统模式下不使用：插件像 Android 一样在音量之前处理声音。";
+"pre_gain_hint" = "未越狱时需要：iOS 在 ViPER 之后才应用音量，因此效果没有余量，低音或清晰度会被压扁。降低前级增益可以找回这份余量；请调高手机音量来补偿。";
+"pre_gain_hint_system" = "系统模式下不使用：插件在音量之前处理声音。";
 "system_install_hint" = "安装插件：选择越狱类型，然后在 Sileo、Zebra 或 Filza 中打开安装包并注销（Respring）。";
 "system_install_roothide" = "为 roothide 安装（Dopamine roothide）";
 "system_install_rootless" = "为 rootless 安装（Dopamine、palera1n）";
 "system_install_missing" = "此版本未包含插件安装包：请从 GitHub 发布页下载。";
 "files_help_title" = "添加文件";
 "files_help_message" = "将音乐和视频放入 ViPER Player 文件夹：\n\n• Mac：访达 → 你的 iPhone → 文件 → ViPER Player\n• Windows：iTunes → 你的 iPhone → 文件共享 → ViPER Player\n• iPhone：“文件”App → 我的 iPhone → ViPER Player\n\n随后它们会出现在媒体库中。";
+"system_tweak_provider" = "安装来源";

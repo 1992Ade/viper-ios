@@ -254,7 +254,7 @@
 "android_ok" = "OK";
 "label_pre_gain" = "Pré-ampli";
 "system_mode_title" = "Traitement système";
-"system_mode_desc" = "Nécessite un appareil jailbreaké avec le tweak ViPER Player installé. Une fois activé, ViPER traite le son de toutes les apps dans le serveur audio du système, avant l'application du volume comme sur Android, et le moteur intégré du lecteur est contourné.";
+"system_mode_desc" = "Nécessite un appareil jailbreaké avec le tweak ViPER. Une fois activé, vos réglages ViPER s'appliquent directement au système, pour un effet sur toutes les applications. Le moteur intégré du lecteur est alors contourné.";
 "system_mode_enable" = "Traiter le son du système";
 "system_tweak_missing" = "Tweak non détecté";
 "system_tweak_section" = "Tweak jailbreak";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "Format non pris en charge";
 "system_peak_in" = "Crête d'entrée";
 "system_peak_out" = "Crête de sortie";
-"system_peak_hint" = "Lancez une lecture et changez le volume : si la crête d'entrée ne bouge pas, ViPER traite le son avant le volume, comme sur Android.";
+"system_peak_hint" = "Lancez une lecture et changez le volume : si la crête d'entrée ne bouge pas, ViPER traite le son avant le volume.";
 "system_target" = "Unités audio traitées";
 "system_target_auto" = "Auto (mixeur)";
 "system_target_output" = "Unité de sortie";
@@ -277,11 +277,12 @@
 "status_yes" = "Oui";
 "status_no" = "Non";
 "status_silence" = "Silence";
-"pre_gain_hint" = "Nécessaire sans jailbreak : iOS applique le volume après ViPER, les effets n'ont donc aucune marge et les basses ou la clarté sont écrasées. Baisser le pré-ampli leur donne la marge qu'ils ont sur Android à volume moyen ; montez le volume du téléphone pour compenser.";
-"pre_gain_hint_system" = "Non utilisé en mode système : le tweak traite le son avant le volume, comme sur Android.";
+"pre_gain_hint" = "Nécessaire sans jailbreak : iOS applique le volume après ViPER, les effets n'ont donc aucune marge et les basses ou la clarté sont écrasées. Baisser le pré-ampli leur redonne cette marge ; montez le volume du téléphone pour compenser.";
+"pre_gain_hint_system" = "Non utilisé en mode système : le tweak traite le son avant le volume.";
 "system_install_hint" = "Installer le tweak : choisissez votre type de jailbreak, puis ouvrez le paquet dans Sileo, Zebra ou Filza et faites un respring.";
 "system_install_roothide" = "Installer pour roothide (Dopamine roothide)";
 "system_install_rootless" = "Installer pour rootless (Dopamine, palera1n)";
 "system_install_missing" = "Le paquet du tweak n'est pas inclus dans cette version : téléchargez-le depuis la release GitHub.";
 "files_help_title" = "Ajouter vos fichiers";
 "files_help_message" = "Placez votre musique et vos vidéos dans le dossier ViPER Player :\n\n• Mac : Finder → votre iPhone → Fichiers → ViPER Player\n• Windows : iTunes → votre iPhone → Partage de fichiers → ViPER Player\n• iPhone : app Fichiers → Sur mon iPhone → ViPER Player\n\nIls apparaissent ensuite dans la bibliothèque.";
+"system_tweak_provider" = "Installé par";

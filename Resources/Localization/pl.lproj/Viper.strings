@@ -254,7 +254,7 @@
 "android_ok" = "OK";
 "label_pre_gain" = "Przedwzmacniacz";
 "system_mode_title" = "Przetwarzanie systemowe";
-"system_mode_desc" = "Wymaga urządzenia z jailbreakiem i zainstalowanego tweaka ViPER Player. Po włączeniu ViPER przetwarza dźwięk wszystkich aplikacji w systemowym serwerze audio, przed zastosowaniem głośności jak w Androidzie, a wbudowany silnik odtwarzacza jest pomijany.";
+"system_mode_desc" = "Wymaga urządzenia z jailbreakiem i tweaka ViPER. Po włączeniu ustawienia ViPER działają bezpośrednio w systemie, we wszystkich aplikacjach. Wbudowany silnik odtwarzacza jest wtedy pomijany.";
 "system_mode_enable" = "Przetwarzaj dźwięk systemu";
 "system_tweak_missing" = "Nie wykryto tweaka";
 "system_tweak_section" = "Tweak jailbreak";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "Nieobsługiwany format";
 "system_peak_in" = "Szczyt wejściowy";
 "system_peak_out" = "Szczyt wyjściowy";
-"system_peak_hint" = "Odtwórz coś i zmień głośność: jeśli szczyt wejściowy się nie zmienia, ViPER przetwarza przed głośnością, jak w Androidzie.";
+"system_peak_hint" = "Odtwórz coś i zmień głośność: jeśli szczyt wejściowy się nie zmienia, ViPER przetwarza dźwięk przed głośnością.";
 "system_target" = "Przetwarzane jednostki audio";
 "system_target_auto" = "Auto (mikser)";
 "system_target_output" = "Jednostka wyjściowa";
@@ -277,11 +277,12 @@
 "status_yes" = "Tak";
 "status_no" = "Nie";
 "status_silence" = "Cisza";
-"pre_gain_hint" = "Potrzebne bez jailbreaka: iOS stosuje głośność po ViPER, więc efekty nie mają zapasu, a bas lub klarowność są spłaszczane. Obniżenie przedwzmacniacza daje im zapas, jaki mają w Androidzie przy średniej głośności; zwiększ głośność telefonu, aby to skompensować.";
-"pre_gain_hint_system" = "Nieużywane w trybie systemowym: tweak przetwarza dźwięk przed głośnością, jak w Androidzie.";
+"pre_gain_hint" = "Potrzebne bez jailbreaka: iOS stosuje głośność po ViPER, więc efekty nie mają zapasu, a bas lub klarowność są spłaszczane. Obniżenie przedwzmacniacza przywraca ten zapas; zwiększ głośność telefonu, aby to skompensować.";
+"pre_gain_hint_system" = "Nieużywane w trybie systemowym: tweak przetwarza dźwięk przed głośnością.";
 "system_install_hint" = "Instalacja tweaka: wybierz typ jailbreaka, otwórz pakiet w Sileo, Zebra lub Filza i wykonaj respring.";
 "system_install_roothide" = "Instaluj dla roothide (Dopamine roothide)";
 "system_install_rootless" = "Instaluj dla rootless (Dopamine, palera1n)";
 "system_install_missing" = "Pakiet tweaka nie jest dołączony do tej wersji: pobierz go z wydania na GitHubie.";
 "files_help_title" = "Dodaj pliki";
 "files_help_message" = "Umieść muzykę i filmy w folderze ViPER Player:\n\n• Mac: Finder → Twój iPhone → Pliki → ViPER Player\n• Windows: iTunes → Twój iPhone → Udostępnianie plików → ViPER Player\n• iPhone: aplikacja Pliki → Na moim iPhonie → ViPER Player\n\nPotem pojawią się w bibliotece.";
+"system_tweak_provider" = "Zainstalowany przez";

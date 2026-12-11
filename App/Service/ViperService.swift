@@ -27,7 +27,7 @@ struct DriverStatus: Equatable {
 final class ViperService {
     static let shared = ViperService()
 
-    private let repository = ViperRepository.shared
+    let repository = ViperRepository.shared
     private let bridge = viper_bridge_shared()
     private var audioOutputDetector: AudioOutputDetector?
     private var stateProvider: (() -> EffectState)?
@@ -52,9 +52,7 @@ final class ViperService {
 
     private static func dataDirectory(_ name: String) -> URL {
         let fm = FileManager.default
-        let base = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
-        let dir = base.appendingPathComponent("ViPER/\(name)", isDirectory: true)
+        let dir = ViperPlatform.appSupport.appendingPathComponent("ViPER/\(name)", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -84,7 +82,7 @@ final class ViperService {
     private var linkGeneration = UInt32(UInt32(Date().timeIntervalSince1970) & 0xFFFFFF)
     private let linkQueue = DispatchQueue(label: "viper.link")
 
-    static var linkDirectory: URL { ViperService.dataDirectory("System") }
+    static var linkDirectory: URL { ViperPlatform.linkDirectory }
 
     func setPreGain(_ db: Float) {
         preGainDb = db
@@ -93,7 +91,7 @@ final class ViperService {
     }
 
     func setSystemMode(_ on: Bool) {
-        guard on != systemMode else { return }
+        guard on != systemMode, !ViperPlatform.isStandalone else { return }
         systemMode = on
         repository.setBooleanPreference(Self.prefSystemMode, on)
         FileLogger.i("Service", "System-wide mode \(on ? "on" : "off")")
@@ -196,8 +194,13 @@ final class ViperService {
         }
         linkGeneration = (linkGeneration + 1) & 0xFFFFFF
         let gen = linkGeneration
+        let snapshot = SettingsSync.makeSnapshot(service: self, liveState: currentDeviceState(),
+                                                 deviceId: currentDevice.id)
         linkQueue.async {
             do {
+                if let snapshot = snapshot {
+                    try snapshot.write(to: dir.appendingPathComponent(SettingsSync.ownFile), options: .atomic)
+                }
                 for (name, cmds, kgen) in kernelFiles {
                     try Self.encodeCommands(cmds, kgen).write(to: dir.appendingPathComponent(name), options: .atomic)
                 }
@@ -231,13 +234,25 @@ final class ViperService {
         return Data(out)
     }
 
+    private var lastTweakCounter = -1
+    private var lastTweakTick = Date()
+
     /// Generation numbers the tweak reports as loaded (nil: tweak not running).
     func readTweakStatus() -> TweakStatus? {
         var alive: UInt64 = 0
         guard viper_link_read_alive(&alive), alive >> 48 != 0 else { return nil }
         var status: UInt64 = 0
         _ = viper_link_read_status(&status)
+        // The tweak bumps a counter 4x per second: if it stops moving, the
+        // state is a leftover from a tweak that is no longer running.
+        let counter = Int((status >> 16) & 0xFF)
+        let now = Date()
+        if counter != lastTweakCounter { lastTweakCounter = counter; lastTweakTick = now }
+        if now.timeIntervalSince(lastTweakTick) > 2 { return nil }
+        var provider: UInt64 = 0
+        _ = viper_link_read_provider(&provider)
         return TweakStatus(
+            provider: Int(provider),
             version: Int(alive >> 48),
             loadedGeneration: UInt32((alive >> 24) & 0xFFFFFF),
             expectedGeneration: linkGeneration,
@@ -261,7 +276,7 @@ final class ViperService {
         FileLogger.i("Service", "Service created")
         bootMasterEnabled = repository.getBooleanPreference(ViperRepository.prefMasterEnable)
         preGainDb = repository.getFloatPreference(Self.prefPreGainDb, Self.defaultPreGainDb)
-        systemMode = repository.getBooleanPreference(Self.prefSystemMode)
+        systemMode = ViperPlatform.isStandalone || repository.getBooleanPreference(Self.prefSystemMode)
         startAudioOutputMonitor()
     }
 
@@ -533,7 +548,72 @@ final class ViperService {
     }
 }
 
+// MARK: - Settings sync between ViPER Player and ViPER4iOS
+//
+// Each app writes a snapshot of its settings (sync.json) next to its command
+// files on every change; the SpringBoard relay copies each app's snapshot to
+// the other as peer.json and gives mediaserverd the most recent one. When an
+// app starts or comes back to the foreground it takes the peer's settings if
+// they are newer than its own, so both apps show what the tweak is playing.
+
+enum SettingsSync {
+    static let ownFile = "sync.json"
+    static let peerFile = "peer.json"
+    static let prefLastSync = "sync_last_saved_at"
+
+    static func makeSnapshot(service: ViperService, liveState: EffectState, deviceId: String) -> Data? {
+        let repo = service.repository
+        let now = currentTimeMillis()
+        repo.setLongPreference(prefLastSync, now)
+        var devices: [[String: Any]] = []
+        for d in repo.getAllDeviceSettings() {
+            let json = d.deviceId == deviceId ? jsonString(serializeEffectPrefs(liveState)) : d.settingsJson
+            devices.append(["id": d.deviceId, "name": d.deviceName, "headphone": d.isHeadphone, "settings": json])
+        }
+        let obj: [String: Any] = [
+            "savedAt": now,
+            "master": repo.getBooleanPreference(ViperRepository.prefMasterEnable),
+            "target": repo.getIntPreference(ViperRepository.prefSystemTarget, Int(VIPER_TARGET_AUTO)),
+            "base": serializeEffectPrefs(liveState),
+            "devices": devices,
+        ]
+        return try? JSONSerialization.data(withJSONObject: obj)
+    }
+
+    /// Imports the other app's settings if they are newer. Returns true when
+    /// something was imported.
+    @discardableResult
+    static func importPeerIfNewer(_ repo: ViperRepository) -> Bool {
+        let url = ViperPlatform.linkDirectory.appendingPathComponent(peerFile)
+        guard let data = try? Data(contentsOf: url),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let savedAt = (obj["savedAt"] as? NSNumber)?.int64Value,
+              savedAt > repo.getLongPreference(prefLastSync, 0) else { return false }
+        if let base = obj["base"] as? [String: Any] {
+            saveEffectPrefs(repo, deserializeEffectPrefs(base, loadEffectStateFromPrefs(repo)))
+        }
+        for d in (obj["devices"] as? [[String: Any]]) ?? [] {
+            guard let id = d["id"] as? String, let json = d["settings"] as? String else { continue }
+            let existing = repo.getDeviceSettings(id)
+            repo.saveDeviceSettings(DeviceSettings(
+                deviceId: id,
+                deviceName: existing?.deviceName ?? (d["name"] as? String ?? id),
+                isHeadphone: d["headphone"] as? Bool ?? existing?.isHeadphone ?? false,
+                settingsJson: json
+            ))
+        }
+        if let master = obj["master"] as? Bool { repo.setBooleanPreference(ViperRepository.prefMasterEnable, master) }
+        if let target = (obj["target"] as? NSNumber)?.intValue {
+            repo.setIntPreference(ViperRepository.prefSystemTarget, target)
+        }
+        repo.setLongPreference(prefLastSync, savedAt)
+        FileLogger.i("Sync", "Imported settings from the other ViPER app (\(savedAt))")
+        return true
+    }
+}
+
 struct TweakStatus {
+    let provider: Int
     let version: Int
     let loadedGeneration: UInt32
     let expectedGeneration: UInt32

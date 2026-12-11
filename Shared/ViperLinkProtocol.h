@@ -24,6 +24,9 @@
 // State: sampleRate << 32 | flags << 24 | counter << 16 | peakIn << 8 | peakOut
 //   peaks are -dBFS in 0.5 dB steps (0 = full scale, 255 = silence)
 #define VIPER_KEY_STATUS "com.1992ade.viperplayer.tweak.status"
+// State: which package installed the tweak (set by the SpringBoard part).
+#define VIPER_KEY_PROVIDER "com.1992ade.viperplayer.tweak.provider"
+enum { VIPER_PROVIDER_UNKNOWN = 0, VIPER_PROVIDER_PLAYER = 1, VIPER_PROVIDER_STANDALONE = 2 };
 
 #define VIPER_TWEAK_VERSION 1
 

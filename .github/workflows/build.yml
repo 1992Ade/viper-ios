@@ -46,19 +46,37 @@ jobs:
           git clone --recursive --depth 1 https://github.com/roothide/theos "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
-      - name: Build packages
-        working-directory: jailbreak
+      - name: Build ViPER4iOS (standalone manager app)
         run: |
+          sudo gem install xcodeproj --no-document >/dev/null
+          ruby scripts/make_standalone.rb
+          xcodebuild -project Standalone/ViPER4iOS.xcodeproj -scheme ViPER4iOS -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build-standalone" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > standalone.log 2>&1 || { grep -n -E "error:" standalone.log | head -60; exit 1; }
+          APP=build-standalone/Build/Products/Release-iphoneos/ViPER4iOS.app
+          ldid -SStandalone/entitlements.plist "$APP/ViPER4iOS"
+          ldid -e "$APP/ViPER4iOS" | head -20
+          echo "STANDALONE_APP=$PWD/$APP" >> "$GITHUB_ENV"
+
+      - name: Build packages
+        run: |
+          mkdir -p out
           for scheme in roothide rootless; do
-            gmake clean >/dev/null 2>&1 || true
-            gmake package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=$scheme
+            (cd jailbreak && gmake clean >/dev/null 2>&1 || true; gmake package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=$scheme)
+            scripts/package_standalone.sh $scheme jailbreak/.theos/_ "$STANDALONE_APP" "out/ViPER4iOS-$scheme.deb"
           done
-          ls -la packages
+          ls -la jailbreak/packages out
 
       - uses: actions/upload-artifact@v4
         with:
           name: ViPER-Player-System
           path: jailbreak/packages/*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViPER4iOS
+          path: out/*.deb
 
   ipa:
     runs-on: macos-15
@@ -83,8 +101,9 @@ jobs:
       - name: Bundle tweak packages
         run: |
           mkdir -p Resources/Tweak
-          cp debs/*_iphoneos-arm64e.deb Resources/Tweak/ViPERPlayerSystem-roothide.deb
-          cp debs/*_iphoneos-arm64.deb Resources/Tweak/ViPERPlayerSystem-rootless.deb
+          # 8-byte header so Xcode does not recognise (and strip) the ar archive.
+          { printf 'VIPERDEB'; cat debs/*_iphoneos-arm64e.deb; } > Resources/Tweak/ViPERPlayerSystem-roothide.payload
+          { printf 'VIPERDEB'; cat debs/*_iphoneos-arm64.deb; } > Resources/Tweak/ViPERPlayerSystem-rootless.payload
           ls -la Resources/Tweak
 
       - name: Integrate ViPER
@@ -123,7 +142,10 @@ jobs:
           V=$(cat VERSION)
           grep -qx "Version: $V" jailbreak/control || { echo "jailbreak/control version != VERSION"; exit 1; }
           zip -qry "ViPER-Player-v$V.ipa" Payload
-          ls "Payload/ViPER Player.app" | grep -E "\.deb$|^(en|fr|ja)\.lproj$"
+          ls "Payload/ViPER Player.app" | grep -E "\.payload$|^(en|fr|ja)\.lproj$"
+          # The bundled packages must be byte-identical to the built ones.
+          tail -c +9 "Payload/ViPER Player.app/ViPERPlayerSystem-roothide.payload" | cmp debs/*_iphoneos-arm64e.deb -
+          tail -c +9 "Payload/ViPER Player.app/ViPERPlayerSystem-rootless.payload" | cmp debs/*_iphoneos-arm64.deb -
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "Payload/ViPER Player.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/ViPER Player.app/Info.plist"
           cp debs/*_iphoneos-arm64e.deb "ViPER-Player-System-v$V-roothide.deb"
@@ -137,17 +159,24 @@ jobs:
             ViPER-Player-v*.ipa
             ViPER-Player-System-v*.deb
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViPER4iOS
+          path: standalone
+
       - name: Release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=$(cat VERSION)
-          FILES="ViPER-Player-v$V.ipa ViPER-Player-System-v$V-roothide.deb ViPER-Player-System-v$V-rootless.deb"
+          cp standalone/ViPER4iOS-roothide.deb "ViPER4iOS-v$V-roothide.deb"
+          cp standalone/ViPER4iOS-rootless.deb "ViPER4iOS-v$V-rootless.deb"
+          FILES="ViPER-Player-v$V.ipa ViPER-Player-System-v$V-roothide.deb ViPER-Player-System-v$V-rootless.deb ViPER4iOS-v$V-roothide.deb ViPER4iOS-v$V-rootless.deb"
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" $FILES --clobber
           else
             gh release create "v$V" $FILES --target "$GITHUB_SHA" \
               --title "ViPER Player v$V" \
-              --notes "ViPER Player v$V. Sideload the .ipa (AltStore, SideStore, Sideloadly). Jailbreak (optional, experimental): enable system-wide processing from the app (ViPER tab, system-audio button), or install the roothide/rootless .deb from here."
+              --notes "ViPER Player v$V. Sideload the .ipa (AltStore, SideStore, Sideloadly). Jailbreak (optional): enable system-wide processing from the app (ViPER tab, system-audio button), or install the roothide/rootless ViPER-Player-System .deb from here. ViPER4iOS .deb: the tweak plus a standalone ViPER manager app, no player needed (rootless/roothide jailbreaks)."
           fi

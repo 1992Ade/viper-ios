@@ -48,6 +48,10 @@ struct MainScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             viewModel.saveSettingsOnBackground()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            viewModel.syncFromPeer()
+            viewModel.checkTweakPresence()
+        }
     }
 
     // MARK: Top app bar

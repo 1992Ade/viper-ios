@@ -254,7 +254,7 @@
 "android_ok" = "OK";
 "label_pre_gain" = "Voorversterking";
 "system_mode_title" = "Systeembrede verwerking";
-"system_mode_desc" = "Vereist een gejailbreakt apparaat met de ViPER Player-tweak. Indien ingeschakeld verwerkt ViPER het geluid van alle apps in de audioserver van het systeem, vóór het volume zoals bij Android, en wordt de ingebouwde engine van de speler omzeild.";
+"system_mode_desc" = "Vereist een gejailbreakt apparaat met de ViPER-tweak. Indien ingeschakeld gelden je ViPER-instellingen direct voor het systeem, met effect in alle apps. De ingebouwde engine van de speler wordt dan omzeild.";
 "system_mode_enable" = "Systeemaudio verwerken";
 "system_tweak_missing" = "Tweak niet gevonden";
 "system_tweak_section" = "Jailbreak-tweak";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "Formaat niet ondersteund";
 "system_peak_in" = "Ingangspiek";
 "system_peak_out" = "Uitgangspiek";
-"system_peak_hint" = "Speel iets af en verander het volume: als de ingangspiek niet beweegt, verwerkt ViPER vóór het volume, zoals bij Android.";
+"system_peak_hint" = "Speel iets af en verander het volume: als de ingangspiek niet beweegt, verwerkt ViPER het geluid vóór het volume.";
 "system_target" = "Verwerkte audio-units";
 "system_target_auto" = "Auto (mixer)";
 "system_target_output" = "Uitgangsunit";
@@ -277,11 +277,12 @@
 "status_yes" = "Ja";
 "status_no" = "Nee";
 "status_silence" = "Stilte";
-"pre_gain_hint" = "Nodig zonder jailbreak: iOS past het volume toe na ViPER, dus de effecten hebben geen ruimte en bas of helderheid worden platgedrukt. Een lagere voorversterking geeft ze de ruimte die ze bij Android op gemiddeld volume hebben; zet het telefoonvolume hoger om te compenseren.";
-"pre_gain_hint_system" = "Niet gebruikt in systeemmodus: de tweak verwerkt het geluid vóór het volume, zoals bij Android.";
+"pre_gain_hint" = "Nodig zonder jailbreak: iOS past het volume toe na ViPER, dus de effecten hebben geen ruimte en bas of helderheid worden platgedrukt. Een lagere voorversterking geeft ze die ruimte terug; zet het telefoonvolume hoger om te compenseren.";
+"pre_gain_hint_system" = "Niet gebruikt in systeemmodus: de tweak verwerkt het geluid vóór het volume.";
 "system_install_hint" = "Tweak installeren: kies uw jailbreaktype, open het pakket in Sileo, Zebra of Filza en voer een respring uit.";
 "system_install_roothide" = "Installeren voor roothide (Dopamine roothide)";
 "system_install_rootless" = "Installeren voor rootless (Dopamine, palera1n)";
 "system_install_missing" = "Het tweakpakket zit niet in deze build: download het via de GitHub-release.";
 "files_help_title" = "Bestanden toevoegen";
 "files_help_message" = "Zet je muziek en video's in de map ViPER Player:\n\n• Mac: Finder → je iPhone → Bestanden → ViPER Player\n• Windows: iTunes → je iPhone → Bestandsdeling → ViPER Player\n• iPhone: Bestanden-app → Op mijn iPhone → ViPER Player\n\nDaarna verschijnen ze in de bibliotheek.";
+"system_tweak_provider" = "Geïnstalleerd door";

@@ -298,7 +298,7 @@
 /* iOS additions */
 "label_pre_gain" = "Pre-amp";
 "system_mode_title" = "System-wide processing";
-"system_mode_desc" = "Requires a jailbroken device with the ViPER Player tweak installed. When enabled, ViPER processes the sound of every app inside the system audio server, before the volume is applied as on Android, and the player's built-in engine is bypassed.";
+"system_mode_desc" = "Requires a jailbroken device with the ViPER tweak. When enabled, your ViPER settings are applied directly to the system, so the effect works in every app. The player's built-in engine is then bypassed.";
 "system_mode_enable" = "Process system audio";
 "system_tweak_missing" = "Tweak not detected";
 "system_tweak_section" = "Jailbreak tweak";
@@ -308,7 +308,7 @@
 "system_format_unsupported" = "Unsupported format";
 "system_peak_in" = "Input peak";
 "system_peak_out" = "Output peak";
-"system_peak_hint" = "Play something and change the volume: if the input peak does not move, ViPER is processing before the volume, as on Android.";
+"system_peak_hint" = "Play something and change the volume: if the input peak does not move, ViPER processes the sound before the volume.";
 "system_target" = "Processed audio units";
 "system_target_auto" = "Auto (mixer)";
 "system_target_output" = "Output unit";
@@ -321,11 +321,12 @@
 "status_yes" = "Yes";
 "status_no" = "No";
 "status_silence" = "Silence";
-"pre_gain_hint" = "Needed without jailbreak: iOS applies the volume after ViPER, so the effects get no headroom and bass or clarity get crushed. Lowering the pre-amp gives them the room Android gets at medium volume; raise the phone volume to compensate.";
-"pre_gain_hint_system" = "Not used in system-wide mode: the tweak processes the sound before the volume, as on Android.";
+"pre_gain_hint" = "Needed without jailbreak: iOS applies the volume after ViPER, so the effects have no headroom and bass or clarity get crushed. Lowering the pre-amp gives them that headroom back; raise the phone volume to compensate.";
+"pre_gain_hint_system" = "Not used in system-wide mode: the tweak processes the sound before the volume.";
 "system_install_hint" = "Install the tweak: choose your jailbreak type, then open the package in Sileo, Zebra or Filza and respring.";
 "system_install_roothide" = "Install for roothide (Dopamine roothide)";
 "system_install_rootless" = "Install for rootless (Dopamine, palera1n)";
 "system_install_missing" = "The tweak package is not included in this build: download it from the GitHub release.";
 "files_help_title" = "Add your files";
 "files_help_message" = "Put your music and videos in the ViPER Player folder:\n\n• Mac: Finder → your iPhone → Files → ViPER Player\n• Windows: iTunes → your iPhone → File Sharing → ViPER Player\n• iPhone: Files app → On My iPhone → ViPER Player\n\nThey then appear in the library.";
+"system_tweak_provider" = "Installed by";

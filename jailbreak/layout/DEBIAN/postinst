@@ -1,0 +1,4 @@
+#!/bin/sh
+# Restart the audio server so it loads the new tweak right away.
+killall -9 mediaserverd 2>/dev/null
+exit 0

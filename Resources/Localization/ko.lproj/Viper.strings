@@ -254,7 +254,7 @@
 "android_ok" = "확인";
 "label_pre_gain" = "프리앰프";
 "system_mode_title" = "시스템 전체 처리";
-"system_mode_desc" = "탈옥된 기기와 ViPER Player 트윅 설치가 필요합니다. 켜면 ViPER가 시스템 오디오 서버에서 모든 앱의 소리를 Android처럼 볼륨이 적용되기 전에 처리하며, 플레이어 내장 엔진은 우회됩니다.";
+"system_mode_desc" = "탈옥된 기기와 ViPER 트윅이 필요합니다. 켜면 ViPER 설정이 시스템에 직접 적용되어 모든 앱에 효과가 있습니다. 플레이어 내장 엔진은 우회됩니다.";
 "system_mode_enable" = "시스템 오디오 처리";
 "system_tweak_missing" = "트윅이 감지되지 않음";
 "system_tweak_section" = "탈옥 트윅";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "지원하지 않는 형식";
 "system_peak_in" = "입력 피크";
 "system_peak_out" = "출력 피크";
-"system_peak_hint" = "무언가를 재생하고 볼륨을 바꿔 보세요. 입력 피크가 변하지 않으면 ViPER가 Android처럼 볼륨 전에 처리하고 있는 것입니다.";
+"system_peak_hint" = "무언가를 재생하고 볼륨을 바꿔 보세요. 입력 피크가 변하지 않으면 ViPER가 볼륨 전에 소리를 처리하고 있는 것입니다.";
 "system_target" = "처리할 오디오 유닛";
 "system_target_auto" = "자동 (믹서)";
 "system_target_output" = "출력 유닛";
@@ -277,11 +277,12 @@
 "status_yes" = "예";
 "status_no" = "아니요";
 "status_silence" = "무음";
-"pre_gain_hint" = "탈옥 없이 사용할 때 필요합니다. iOS는 ViPER 다음에 볼륨을 적용하므로 효과에 여유가 없어 저음이나 선명도가 눌립니다. 프리앰프를 낮추면 Android에서 중간 볼륨일 때와 같은 여유가 생깁니다. 대신 휴대폰 볼륨을 올려 보완하세요.";
-"pre_gain_hint_system" = "시스템 모드에서는 사용하지 않습니다. 트윅이 Android처럼 볼륨 전에 소리를 처리합니다.";
+"pre_gain_hint" = "탈옥 없이 사용할 때 필요합니다. iOS는 ViPER 다음에 볼륨을 적용하므로 효과에 여유가 없어 저음이나 선명도가 눌립니다. 프리앰프를 낮추면 그 여유가 돌아옵니다. 대신 휴대폰 볼륨을 올려 보완하세요.";
+"pre_gain_hint_system" = "시스템 모드에서는 사용하지 않습니다. 트윅이 볼륨 전에 소리를 처리합니다.";
 "system_install_hint" = "트윅 설치: 탈옥 유형을 선택한 뒤 Sileo, Zebra 또는 Filza에서 패키지를 열고 리스프링하세요.";
 "system_install_roothide" = "roothide용 설치 (Dopamine roothide)";
 "system_install_rootless" = "rootless용 설치 (Dopamine, palera1n)";
 "system_install_missing" = "이 빌드에는 트윅 패키지가 포함되어 있지 않습니다. GitHub 릴리스에서 내려받으세요.";
 "files_help_title" = "파일 추가";
 "files_help_message" = "음악과 동영상을 ViPER Player 폴더에 넣으세요:\n\n• Mac: Finder → 내 iPhone → 파일 → ViPER Player\n• Windows: iTunes → 내 iPhone → 파일 공유 → ViPER Player\n• iPhone: 파일 앱 → 나의 iPhone → ViPER Player\n\n그러면 보관함에 나타납니다.";
+"system_tweak_provider" = "설치한 패키지";

@@ -335,36 +335,45 @@ struct SystemModeDialog: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(L("system_mode_desc")).font(VFont.bodyMedium).foregroundColor(VColor.onSurfaceVariant)
-                        .fixedSize(horizontal: false, vertical: true)
-                    DialogCard {
-                        ToggleRow(
-                            label: L("system_mode_enable"),
-                            checked: viewModel.systemMode,
-                            onCheckedChange: { on in
-                                if on && t == nil { return }
-                                viewModel.setSystemMode(on)
-                            },
-                            subtitle: t == nil ? L("system_tweak_missing") : nil
-                        )
-                    }
-                    if t == nil {
-                        // iOS: install the bundled tweak through Sileo/Zebra/Filza.
-                        Text(L(TweakInstaller.isBundled ? "system_install_hint" : "system_install_missing"))
-                            .font(VFont.bodySmall).foregroundColor(VColor.onSurfaceVariant)
+                    if !ViperPlatform.isStandalone || t == nil {
+                        Text(L(ViperPlatform.isStandalone ? "system_tweak_missing" : "system_mode_desc"))
+                            .font(VFont.bodyMedium).foregroundColor(VColor.onSurfaceVariant)
                             .fixedSize(horizontal: false, vertical: true)
-                        if TweakInstaller.isBundled {
-                            M3Button(title: L("system_install_roothide"), kind: .filled) {
-                                TweakInstaller.share(.roothide)
-                            }
-                            M3Button(title: L("system_install_rootless"), kind: .tonal) {
-                                TweakInstaller.share(.rootless)
+                    }
+                    if !ViperPlatform.isStandalone {
+                        DialogCard {
+                            ToggleRow(
+                                label: L("system_mode_enable"),
+                                checked: viewModel.systemMode,
+                                onCheckedChange: { on in
+                                    if on && t == nil { return }
+                                    viewModel.setSystemMode(on)
+                                },
+                                subtitle: t == nil ? L("system_tweak_missing") : nil
+                            )
+                        }
+                        if t == nil {
+                            // iOS: install the bundled tweak through Sileo/Zebra/Filza.
+                            Text(L(TweakInstaller.isBundled ? "system_install_hint" : "system_install_missing"))
+                                .font(VFont.bodySmall).foregroundColor(VColor.onSurfaceVariant)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if TweakInstaller.isBundled {
+                                M3Button(title: L("system_install_roothide"), kind: .filled) {
+                                    TweakInstaller.share(.roothide)
+                                }
+                                M3Button(title: L("system_install_rootless"), kind: .tonal) {
+                                    TweakInstaller.share(.rootless)
+                                }
                             }
                         }
                     }
                     if let t = t {
                         DialogSectionLabel(label: L("system_tweak_section"))
                         DialogCard {
+                            InfoRow(label: L("system_tweak_provider"),
+                                    value: t.provider == Int(VIPER_PROVIDER_STANDALONE) ? "ViPER4iOS"
+                                        : (t.provider == Int(VIPER_PROVIDER_PLAYER) ? "ViPER Player" : L("status_unknown")))
+                            RowDivider()
                             InfoRow(label: L("system_tweak_version"), value: String(t.version))
                             RowDivider()
                             InfoRow(label: L("system_settings_received"),
@@ -404,21 +413,25 @@ struct SystemModeDialog: View {
                             }
                         }
                     }
-                    DialogSectionLabel(label: L("system_player_section"))
-                    DialogCard {
-                        if !s.installed {
-                            InfoRow(label: L("menu_driver_status"), value: L("driver_not_found"))
-                        } else {
-                            InfoRow(label: L("driver_version_name"), value: s.versionName)
-                            RowDivider()
-                            InfoRow(label: L("driver_architecture"), value: s.architecture)
-                            RowDivider()
-                            InfoRow(label: L("driver_streaming"),
-                                    value: viewModel.systemMode ? L("system_player_bypassed")
-                                        : (s.streaming ? L("status_active") : L("status_inactive")))
-                            RowDivider()
-                            InfoRow(label: L("driver_sampling_rate"),
-                                    value: s.samplingRate > 0 ? "\(s.samplingRate) Hz" : L("status_unknown"))
+                    if !ViperPlatform.isStandalone {
+                        DialogSectionLabel(label: L("system_player_section"))
+                        DialogCard {
+                            if viewModel.systemMode {
+                                InfoRow(label: L("driver_streaming"), value: L("system_player_bypassed"))
+                            } else if !s.installed {
+                                InfoRow(label: L("menu_driver_status"), value: L("driver_not_found"))
+                            } else {
+                                InfoRow(label: L("driver_version_name"), value: s.versionName)
+                                RowDivider()
+                                InfoRow(label: L("driver_architecture"), value: s.architecture)
+                                RowDivider()
+                                InfoRow(label: L("driver_streaming"),
+                                        value: viewModel.systemMode ? L("system_player_bypassed")
+                                            : (s.streaming ? L("status_active") : L("status_inactive")))
+                                RowDivider()
+                                InfoRow(label: L("driver_sampling_rate"),
+                                        value: s.samplingRate > 0 ? "\(s.samplingRate) Hz" : L("status_unknown"))
+                            }
                         }
                     }
                 }

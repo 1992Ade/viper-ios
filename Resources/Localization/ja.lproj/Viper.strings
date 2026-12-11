@@ -254,7 +254,7 @@
 "android_ok" = "OK";
 "label_pre_gain" = "プリアンプ";
 "system_mode_title" = "システム全体の処理";
-"system_mode_desc" = "脱獄済みで ViPER Player の tweak がインストールされたデバイスが必要です。有効にすると、ViPER はシステムのオーディオサーバー内ですべてのアプリの音を、Android と同様に音量が適用される前に処理し、プレーヤー内蔵のエンジンはバイパスされます。";
+"system_mode_desc" = "脱獄済みで ViPER tweak がインストールされたデバイスが必要です。有効にすると、ViPER の設定がシステムに直接適用され、すべてのアプリに効果があります。プレーヤー内蔵のエンジンはバイパスされます。";
 "system_mode_enable" = "システムの音声を処理";
 "system_tweak_missing" = "tweak が検出されません";
 "system_tweak_section" = "脱獄 tweak";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "非対応のフォーマット";
 "system_peak_in" = "入力ピーク";
 "system_peak_out" = "出力ピーク";
-"system_peak_hint" = "何かを再生して音量を変えてみてください。入力ピークが変わらなければ、ViPER は Android と同様に音量の前で処理しています。";
+"system_peak_hint" = "何かを再生して音量を変えてみてください。入力ピークが変わらなければ、ViPER は音量の前で処理しています。";
 "system_target" = "処理するオーディオユニット";
 "system_target_auto" = "自動（ミキサー）";
 "system_target_output" = "出力ユニット";
@@ -277,11 +277,12 @@
 "status_yes" = "はい";
 "status_no" = "いいえ";
 "status_silence" = "無音";
-"pre_gain_hint" = "脱獄なしでは必要です：iOS は ViPER の後で音量を適用するため、エフェクトに余裕（ヘッドルーム）がなく、低音や明瞭さが潰れてしまいます。プリアンプを下げると、Android で中くらいの音量のときと同じ余裕が生まれます。その分、本体の音量を上げて補ってください。";
-"pre_gain_hint_system" = "システムモードでは使用しません：tweak は Android と同様に音量の前で音を処理します。";
+"pre_gain_hint" = "脱獄なしでは必要です：iOS は ViPER の後で音量を適用するため、エフェクトに余裕（ヘッドルーム）がなく、低音や明瞭さが潰れてしまいます。プリアンプを下げるとその余裕が戻ります。その分、本体の音量を上げて補ってください。";
+"pre_gain_hint_system" = "システムモードでは使用しません：tweak は音量の前で音を処理します。";
 "system_install_hint" = "tweak のインストール：脱獄の種類を選び、パッケージを Sileo、Zebra または Filza で開いてリスプリングしてください。";
 "system_install_roothide" = "roothide 用にインストール（Dopamine roothide）";
 "system_install_rootless" = "rootless 用にインストール（Dopamine、palera1n）";
 "system_install_missing" = "このビルドには tweak パッケージが含まれていません。GitHub のリリースからダウンロードしてください。";
 "files_help_title" = "ファイルを追加";
 "files_help_message" = "音楽や動画を ViPER Player フォルダに入れてください：\n\n• Mac：Finder → お使いの iPhone → ファイル → ViPER Player\n• Windows：iTunes → お使いの iPhone → ファイル共有 → ViPER Player\n• iPhone：「ファイル」App → このiPhone内 → ViPER Player\n\nその後、ライブラリに表示されます。";
+"system_tweak_provider" = "インストール元";

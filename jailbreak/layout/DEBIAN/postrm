@@ -1,0 +1,4 @@
+#!/bin/sh
+# Restart the audio server so the removed tweak is unloaded.
+if [ "$1" = remove ] || [ "$1" = purge ]; then killall -9 mediaserverd 2>/dev/null; fi
+exit 0

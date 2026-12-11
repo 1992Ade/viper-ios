@@ -254,7 +254,7 @@
 "android_ok" = "OK";
 "label_pre_gain" = "Vorverstärkung";
 "system_mode_title" = "Systemweite Verarbeitung";
-"system_mode_desc" = "Erfordert ein gejailbreaktes Gerät mit installiertem ViPER-Player-Tweak. Wenn aktiviert, verarbeitet ViPER den Klang aller Apps im Audioserver des Systems, vor der Lautstärkeregelung wie bei Android, und die integrierte Engine des Players wird umgangen.";
+"system_mode_desc" = "Erfordert ein gejailbreaktes Gerät mit dem ViPER-Tweak. Wenn aktiviert, gelten Ihre ViPER-Einstellungen direkt für das System, mit Wirkung in allen Apps. Die integrierte Engine des Players wird dann umgangen.";
 "system_mode_enable" = "Systemaudio verarbeiten";
 "system_tweak_missing" = "Tweak nicht erkannt";
 "system_tweak_section" = "Jailbreak-Tweak";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "Format nicht unterstützt";
 "system_peak_in" = "Eingangsspitze";
 "system_peak_out" = "Ausgangsspitze";
-"system_peak_hint" = "Etwas abspielen und die Lautstärke ändern: Bewegt sich die Eingangsspitze nicht, verarbeitet ViPER vor der Lautstärke, wie bei Android.";
+"system_peak_hint" = "Etwas abspielen und die Lautstärke ändern: Bewegt sich die Eingangsspitze nicht, verarbeitet ViPER den Klang vor der Lautstärke.";
 "system_target" = "Verarbeitete Audio-Units";
 "system_target_auto" = "Auto (Mixer)";
 "system_target_output" = "Ausgabe-Unit";
@@ -277,11 +277,12 @@
 "status_yes" = "Ja";
 "status_no" = "Nein";
 "status_silence" = "Stille";
-"pre_gain_hint" = "Ohne Jailbreak nötig: iOS wendet die Lautstärke nach ViPER an, die Effekte haben daher keine Reserve und Bass oder Klarheit werden gestaucht. Eine niedrigere Vorverstärkung gibt ihnen die Reserve, die sie bei Android mit mittlerer Lautstärke haben; zum Ausgleich die Telefonlautstärke erhöhen.";
-"pre_gain_hint_system" = "Im Systemmodus nicht verwendet: Der Tweak verarbeitet den Klang vor der Lautstärke, wie bei Android.";
+"pre_gain_hint" = "Ohne Jailbreak nötig: iOS wendet die Lautstärke nach ViPER an, die Effekte haben daher keine Reserve und Bass oder Klarheit werden gestaucht. Eine niedrigere Vorverstärkung gibt ihnen diese Reserve zurück; zum Ausgleich die Telefonlautstärke erhöhen.";
+"pre_gain_hint_system" = "Im Systemmodus nicht verwendet: Der Tweak verarbeitet den Klang vor der Lautstärke.";
 "system_install_hint" = "Tweak installieren: Jailbreak-Typ wählen, dann das Paket in Sileo, Zebra oder Filza öffnen und einen Respring ausführen.";
 "system_install_roothide" = "Für roothide installieren (Dopamine roothide)";
 "system_install_rootless" = "Für rootless installieren (Dopamine, palera1n)";
 "system_install_missing" = "Das Tweak-Paket ist in diesem Build nicht enthalten: Laden Sie es aus dem GitHub-Release herunter.";
 "files_help_title" = "Dateien hinzufügen";
 "files_help_message" = "Legen Sie Ihre Musik und Videos in den Ordner ViPER Player:\n\n• Mac: Finder → Ihr iPhone → Dateien → ViPER Player\n• Windows: iTunes → Ihr iPhone → Dateifreigabe → ViPER Player\n• iPhone: App „Dateien“ → Auf meinem iPhone → ViPER Player\n\nSie erscheinen dann in der Mediathek.";
+"system_tweak_provider" = "Installiert von";

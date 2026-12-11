@@ -254,7 +254,7 @@
 "android_ok" = "Tamam";
 "label_pre_gain" = "Ön yükseltici";
 "system_mode_title" = "Sistem genelinde işleme";
-"system_mode_desc" = "Jailbreak yapılmış ve ViPER Player tweak'i yüklü bir cihaz gerekir. Etkinleştirildiğinde ViPER, tüm uygulamaların sesini sistem ses sunucusunda, Android'deki gibi ses seviyesi uygulanmadan önce işler ve oynatıcının yerleşik motoru devre dışı kalır.";
+"system_mode_desc" = "Jailbreak yapılmış ve ViPER tweak'i yüklü bir cihaz gerekir. Etkinleştirildiğinde ViPER ayarlarınız doğrudan sisteme uygulanır ve tüm uygulamalarda etkili olur. Oynatıcının yerleşik motoru devre dışı kalır.";
 "system_mode_enable" = "Sistem sesini işle";
 "system_tweak_missing" = "Tweak algılanmadı";
 "system_tweak_section" = "Jailbreak tweak'i";
@@ -264,7 +264,7 @@
 "system_format_unsupported" = "Desteklenmeyen biçim";
 "system_peak_in" = "Giriş tepesi";
 "system_peak_out" = "Çıkış tepesi";
-"system_peak_hint" = "Bir şey çalın ve sesi değiştirin: giriş tepesi değişmiyorsa ViPER, Android'deki gibi ses seviyesinden önce işliyordur.";
+"system_peak_hint" = "Bir şey çalın ve sesi değiştirin: giriş tepesi değişmiyorsa ViPER sesi ses seviyesinden önce işliyordur.";
 "system_target" = "İşlenen ses birimleri";
 "system_target_auto" = "Otomatik (mikser)";
 "system_target_output" = "Çıkış birimi";
@@ -277,11 +277,12 @@
 "status_yes" = "Evet";
 "status_no" = "Hayır";
 "status_silence" = "Sessizlik";
-"pre_gain_hint" = "Jailbreak olmadan gerekli: iOS ses seviyesini ViPER'den sonra uygular; bu yüzden efektlerin payı olmaz ve bas ya da netlik ezilir. Ön yükselticiyi düşürmek onlara Android'de orta seste sahip oldukları payı verir; telafi için telefonun sesini artırın.";
-"pre_gain_hint_system" = "Sistem modunda kullanılmaz: tweak sesi Android'deki gibi ses seviyesinden önce işler.";
+"pre_gain_hint" = "Jailbreak olmadan gerekli: iOS ses seviyesini ViPER'den sonra uygular; bu yüzden efektlerin payı olmaz ve bas ya da netlik ezilir. Ön yükselticiyi düşürmek bu payı geri verir; telafi için telefonun sesini artırın.";
+"pre_gain_hint_system" = "Sistem modunda kullanılmaz: tweak sesi ses seviyesinden önce işler.";
 "system_install_hint" = "Tweak'i yükleyin: jailbreak türünüzü seçin, paketi Sileo, Zebra veya Filza'da açın ve respring yapın.";
 "system_install_roothide" = "roothide için yükle (Dopamine roothide)";
 "system_install_rootless" = "rootless için yükle (Dopamine, palera1n)";
 "system_install_missing" = "Tweak paketi bu sürümde yok: GitHub sürümünden indirin.";
 "files_help_title" = "Dosyalarınızı ekleyin";
 "files_help_message" = "Müziklerinizi ve videolarınızı ViPER Player klasörüne koyun:\n\n• Mac: Finder → iPhone'unuz → Dosyalar → ViPER Player\n• Windows: iTunes → iPhone'unuz → Dosya Paylaşımı → ViPER Player\n• iPhone: Dosyalar uygulaması → iPhone'umda → ViPER Player\n\nArdından arşivde görünürler.";
+"system_tweak_provider" = "Yükleyen";

@@ -1,26 +1,40 @@
-# ViPER Player
+# ViPER Player & ViPER4iOS
 
-ViPER4Android's audio engine and interface on iOS, inside a VLC-based player.
+ViPER4Android's audio engine and full settings interface, on iOS. Two apps, same ViPER:
 
-- **Player**: [VLC for iOS](https://code.videolan.org/videolan/vlc-ios) 3.7.4 (submodule `vlc-ios`), unmodified MobileVLCKit.
-- **Audio engine**: [ViPERDSP](https://github.com/likelikeslike/ViPERDSP) (submodule), the engine of ViPER4Android FX.
-- **Interface**: Swift/SwiftUI port of [ViPER4Android](https://github.com/likelikeslike/ViPER4Android) with all of its options, in a **ViPER** tab.
-- **Languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Turkish, Russian, Japanese, Korean, Chinese (Simplified and Traditional).
-
-Two ways to use it:
-
-| | Without jailbreak (`.ipa`) | With a jailbreak (optional tweak, experimental) |
+| | **ViPER Player** | **ViPER4iOS** |
 |---|---|---|
-| What is processed | Audio played by ViPER Player | The whole system mix (every app) |
-| Where ViPER runs | Inside ViPER Player; iOS applies the volume after it | Inside `mediaserverd`, the system audio server, aiming to run before the volume |
-| Pre-amp | Needed (see below) | Not used |
+| What it is | A music/video player (based on VLC for iOS) with a **ViPER** tab | A standalone ViPER manager app, no player |
+| For whom | Everyone — no jailbreak needed | Jailbroken devices (rootless or roothide, iOS 15+) |
+| What ViPER processes | Audio played in ViPER Player; with the optional tweak, **every app** | **Every app**, system-wide |
+| How to get it | `ViPER-Player-v<version>.ipa`, sideloaded (iOS 14+) | `ViPER4iOS-v<version>-roothide.deb` or `-rootless.deb`, from a package manager |
+| Contains the tweak | Optional, installed from the app (system-audio button) | Yes, included |
+
+- **ViPER Player without jailbreak**: ViPER processes what you play in ViPER Player. Use the **Pre-amp** (see below) to give the effects their full strength.
+- **ViPER Player with the tweak**: the same app also drives the system-wide tweak, so ViPER applies to every app.
+- **ViPER4iOS**: for jailbreak users who only want system-wide ViPER: the package installs the tweak and the ViPER4iOS app on the home screen.
+- **Both**: they share one tweak and the same settings — change something in one app and the other picks it up when you open it.
+
+Built on:
+
+- **Audio engine**: [ViPERDSP](https://github.com/likelikeslike/ViPERDSP) (submodule), the engine of ViPER4Android FX.
+- **Interface**: Swift/SwiftUI port of [ViPER4Android](https://github.com/likelikeslike/ViPER4Android) with all of its options.
+- **Player** (ViPER Player only): [VLC for iOS](https://code.videolan.org/videolan/vlc-ios) 3.7.4 (submodule `vlc-ios`), unmodified MobileVLCKit.
+- **Languages**: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Turkish, Russian, Japanese, Korean, Chinese (Simplified and Traditional).
 
 ## Install
 
-- **Sideload**: download `ViPER-Player-v<version>.ipa` from the [releases](../../releases) (AltStore, SideStore, Sideloadly). Requires iOS 14 or later.
-- **Media**: put your files in the *ViPER Player* folder — Finder (Mac), iTunes file sharing (Windows) or the Files app (On My iPhone → ViPER Player).
-- **ViPER files**: DDC profiles (`.vdc`), convolver kernels (`.wav`/`.irs`) and presets (`.json`) are imported from **ViPER → Settings → Files**.
-- **Jailbreak tweak** (rootless or roothide, iOS 15+): the tweak is bundled in the app. Open **ViPER → system-audio button** (iPhone with waves), choose *roothide* or *rootless*, open the package in Sileo, Zebra or Filza, respring, then turn on **Process system audio**. The same `.deb` files are on the release page.
+**ViPER Player**
+
+- Download `ViPER-Player-v<version>.ipa` from the [releases](../../releases) and sideload it (AltStore, SideStore, Sideloadly). Requires iOS 14 or later.
+- Media: put your files in the *ViPER Player* folder — Finder (Mac), iTunes file sharing (Windows) or the Files app (On My iPhone → ViPER Player).
+- Optional, jailbreak: **ViPER → system-audio button** (iPhone with waves) → *roothide* or *rootless* → open the package in Sileo, Zebra or Filza, then turn on **Process system audio**. If ViPER4iOS is already installed, nothing to install: ViPER Player uses its tweak.
+
+**ViPER4iOS**
+
+- Download `ViPER4iOS-v<version>-roothide.deb` (roothide Dopamine) or `-rootless.deb` (Dopamine, palera1n) from the [releases](../../releases) and open it in Sileo, Zebra or Filza. The ViPER4iOS app appears on the home screen; ViPER applies to every app right away.
+
+**Both apps**: DDC profiles (`.vdc`), convolver kernels (`.wav`/`.irs`) and presets (`.json`) are imported from **Settings → Files** in the ViPER screen.
 
 ## ViPER settings
 
@@ -68,17 +82,22 @@ The **Pre-amp** slider (Master limiter section, −12…0 dB, default −6 dB) l
 
 ## System-wide processing (jailbreak tweak)
 
-The tweak (`jailbreak/`, experimental) has two parts:
+With the tweak enabled, your ViPER settings are applied directly to the system: the effect works in **every app** (Music, Spotify, YouTube, games…), not only in ViPER Player.
 
-- **mediaserverd**: hooks `AudioUnitRender` and processes the output of the system mixer — the mix of every app — before it reaches the output device. The aim is to run **before the volume**, as on Android, so no pre-amp is needed.
-- **SpringBoard**: relays the settings. The app is sandboxed, so it writes the commands it would send to its own engine into files in its container and posts a notification; SpringBoard copies the right file into the jailbreak root and `mediaserverd` replays it on its own ViPER instance.
+Two packages, one tweak (only one is installed at a time):
 
-What this gives:
+- **ViPER Player System** — the tweak alone, installed from ViPER Player and driven by it.
+- **ViPER4iOS** — the tweak plus the ViPER4iOS app.
 
-- **Settings without the app**: the app writes one settings file per known output device plus a default. SpringBoard watches the audio route and hands `mediaserverd` the matching one, so per-device settings keep switching (speaker ↔ headphones ↔ Bluetooth) and survive reboots and resprings, even when the app is closed. Open the app once with system processing on to create the files.
-- **No double processing**: in system mode the player's own engine is bypassed.
-- **Status in the app** (system-audio dialog): tweak detected, settings received, sample rate, input and output peaks. To check that ViPER runs before the volume, play something and change the volume: if the **input peak** does not move, it does.
-- **Audio report**: lists every audio unit the hook sees, and lets you change which ones are processed (Auto/mixer, output unit, both, observe only) if a device's audio graph differs.
+If both apps are installed they share the same settings: the tweak plays the settings changed last, and each app picks up the other's changes when you open it. The system-audio dialog shows which package installed the tweak. Removing the package unloads the tweak right away, and ViPER Player then goes back to its own engine.
+
+How it works:
+
+- The tweak runs inside `mediaserverd`, the system audio server, and processes the mix of every app on its way to the output, before the volume — so no pre-amp is needed.
+- Settings without the app open: one settings file is kept per output device (speaker, wired headphones, each Bluetooth/USB device) plus a default. The tweak watches the audio route and loads the matching one, so per-device settings keep switching and survive reboots and resprings, even when no app is running.
+- No double processing: with the tweak enabled, ViPER Player's own engine is bypassed.
+- Status (system-audio dialog): tweak detected, settings received, sample rate, input and output peaks. If the **input peak** does not move when you change the volume, ViPER runs before the volume.
+- **Audio report**: lists every audio unit the tweak sees and lets you choose which ones are processed (Auto/mixer, output unit, both, observe only), in case a device's audio graph differs.
 
 ## How it works
 
@@ -91,6 +110,7 @@ What this gives:
 | Xcode integration into vlc-ios (tab, name, icon, ViPER colours, no VLC branding or donation screens) | `scripts/integrate.rb`, `Resources/Branding`, `Resources/Icon` |
 | App ↔ tweak contract | `Shared/ViperLinkProtocol.h`, `Engine/ViperSystemLink.*` |
 | Jailbreak tweak (mediaserverd hook + SpringBoard relay, Theos) | `jailbreak/` |
+| ViPER4iOS app (same `App/` sources, built with `VIPER_STANDALONE`) and its package | `Standalone/`, `scripts/make_standalone.rb`, `scripts/package_standalone.sh` |
 
 ## Build
 
@@ -103,7 +123,9 @@ open vlc-ios/VLC.xcworkspace   # scheme VLC-iOS
 
 Tweak: install [roothide/theos](https://github.com/roothide/theos), then `cd jailbreak && make package THEOS_PACKAGE_SCHEME=roothide` (or `rootless`).
 
-CI (`.github/workflows/build.yml`) builds the `.ipa` and both `.deb` packages on every push to `main` and publishes them on the release named after `VERSION` (e.g. `v1.2`).
+ViPER4iOS: `ruby scripts/make_standalone.rb`, build `Standalone/ViPER4iOS.xcodeproj` (scheme ViPER4iOS), sign it with `ldid -SStandalone/entitlements.plist`, then `scripts/package_standalone.sh roothide jailbreak/.theos/_ ViPER4iOS.app ViPER4iOS-roothide.deb` after building the tweak.
+
+CI (`.github/workflows/build.yml`) builds the `.ipa`, the tweak packages and the ViPER4iOS packages on every push to `main` and publishes them on the release named after `VERSION` (e.g. `v1.2`).
 
 ## Credits and licenses
 

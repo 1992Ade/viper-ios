@@ -14,6 +14,7 @@ void viper_link_post_changed(bool probe);
 // Reads the tweak's notify states. Returns false when unavailable.
 bool viper_link_read_alive(uint64_t *out);
 bool viper_link_read_status(uint64_t *out);
+bool viper_link_read_provider(uint64_t *out);
 
 #ifdef __cplusplus
 }

@@ -42,7 +42,9 @@ final class MainViewModel: ObservableObject {
     private var lastDriverFrames: Int64 = -1
 
     private init() {
+        SettingsSync.importPeerIfNewer(ViperRepository.shared)
         service.start()
+        DispatchQueue.main.async { [weak self] in self?.checkTweakPresence() }
         refreshFileLists()
         observeExternalMasterChanges()
         repository.$presets.assign(to: \.presetList, on: self).store(in: &cancellables)
@@ -214,6 +216,35 @@ final class MainViewModel: ObservableObject {
 
     func dispatchFullState() {
         service.dispatchFullState(uiState)
+    }
+
+    /// Takes the other ViPER app's settings when they are newer (ViPER Player
+    /// and ViPER4iOS share the tweak), then reloads the screen from them.
+    /// ViPER Player only: if system mode is on but the tweak is gone (package
+    /// removed), go back to the player's own engine instead of staying silent.
+    func checkTweakPresence() {
+        guard !ViperPlatform.isStandalone, systemMode else { return }
+        _ = service.readTweakStatus()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self = self, self.systemMode, self.service.readTweakStatus() == nil else { return }
+            FileLogger.w("ViewModel", "Tweak not running: system mode off, player engine back on")
+            self.setSystemMode(false)
+        }
+    }
+
+    func syncFromPeer() {
+        guard SettingsSync.importPeerIfNewer(repository) else { return }
+        var state = loadEffectStateFromPrefs(repository, EffectState())
+        state.activeDeviceId = uiState.activeDeviceId
+        state.activeDeviceName = uiState.activeDeviceName
+        state.masterEnable = repository.getBooleanPreference(ViperRepository.prefMasterEnable)
+        if let saved = repository.getDeviceSettings(state.activeDeviceId) {
+            state = deserializeEffectPrefs(parseJsonObject(saved.settingsJson), state)
+        }
+        uiState = state
+        systemTarget = repository.getIntPreference(ViperRepository.prefSystemTarget, Int(VIPER_TARGET_AUTO))
+        loadEqPresetsForBandCount(uiState.eq.bandCount)
+        dispatchFullState()
     }
 
     func setMasterEnabled(_ enabled: Bool) {
@@ -737,9 +768,7 @@ final class MainViewModel: ObservableObject {
 
     static var presetDirectory: URL {
         let fm = FileManager.default
-        let base = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
-        let dir = base.appendingPathComponent("ViPER/Preset", isDirectory: true)
+        let dir = ViperPlatform.appSupport.appendingPathComponent("ViPER/Preset", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

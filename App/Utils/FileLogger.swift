@@ -27,9 +27,7 @@ enum FileLogger {
     static func initialize() {
         queue.sync {
             let fm = FileManager.default
-            guard let base = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                         appropriateFor: nil, create: true) else { return }
-            let dir = base.appendingPathComponent("ViPER/Log", isDirectory: true)
+            let dir = ViperPlatform.appSupport.appendingPathComponent("ViPER/Log", isDirectory: true)
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
             logFile = dir.appendingPathComponent(logFileName)
             openLogFile()

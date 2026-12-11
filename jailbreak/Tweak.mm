@@ -18,6 +18,9 @@
 #include <substrate.h>
 
 #include <atomic>
+#include <exception>
+#include <dlfcn.h>
+#include <unistd.h>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -91,6 +94,10 @@ struct Slot {
     double sampleRate = 0;
     std::atomic<ViperBridge *> bridge{nullptr};
     std::atomic<bool> bridgePending{false};
+    // Diagnostics for the audio report: 0 none, 1 queued, 2 created,
+    // 3 configured, 4 ready, 5 failed.
+    std::atomic<int> bridgeStage{0};
+    std::atomic<uint64_t> processedCalls{0};
     std::atomic<uint64_t> calls{0};
     std::atomic<uint32_t> lastFrames{0};
     std::atomic<float> peakIn{0}, peakOut{0};       // since last status tick
@@ -112,6 +119,9 @@ uint32_t gStateGen = 0, gKernelGen = 0;
 
 int gAliveToken = -1, gStatusToken = -1;
 dispatch_source_t gStatusTimer;
+NSTimeInterval gStartUptime;
+bool gUninstalled = false;
+std::string gDylibPath;
 uint8_t gCounter = 0;
 
 OSStatus (*orig_AudioUnitRender)(AudioUnit, AudioUnitRenderActionFlags *, const AudioTimeStamp *, UInt32, UInt32,
@@ -126,6 +136,7 @@ void Replay(ViperBridge *b, const std::vector<Command> &cmds) {
 }
 
 void PublishAlive() {
+    if (gUninstalled) return;
     if (gAliveToken < 0) notify_register_check(VIPER_KEY_ALIVE, &gAliveToken);
     uint64_t v = (uint64_t(VIPER_TWEAK_VERSION) << 48) | (uint64_t(gStateGen & 0xFFFFFF) << 24) |
                  uint64_t(gKernelGen & 0xFFFFFF);
@@ -134,6 +145,7 @@ void PublishAlive() {
 
 // Queue only.
 void LoadFiles() {
+    if (gUninstalled) return;
     NSString *dir = LinkDir();
     uint32_t gen = 0;
     std::vector<Command> cmds;
@@ -226,12 +238,27 @@ void EnsureBridge(Slot &s) {
     if (!s.bridgePending.compare_exchange_strong(expected, true)) return;
     const double sr = s.sampleRate;
     Slot *slot = &s;
+    slot->bridgeStage.store(1);
+    VLOG(@"creating ViPER for unit (%.0f Hz)", sr);
     dispatch_async(gQueue, ^{
-        ViperBridge *b = viper_bridge_create();
-        viper_bridge_configure(b, static_cast<uint32_t>(sr), 2);
-        Replay(b, gKernelCmds);
-        Replay(b, gStateCmds);
-        slot->bridge.store(b, std::memory_order_release);
+        try {
+            ViperBridge *b = viper_bridge_create();
+            if (!b) { slot->bridgeStage.store(5); VLOG(@"viper_bridge_create failed"); return; }
+            slot->bridgeStage.store(2);
+            viper_bridge_configure(b, static_cast<uint32_t>(sr), 2);
+            slot->bridgeStage.store(3);
+            Replay(b, gKernelCmds);
+            Replay(b, gStateCmds);
+            slot->bridge.store(b, std::memory_order_release);
+            slot->bridgeStage.store(4);
+            VLOG(@"ViPER ready");
+        } catch (const std::exception &e) {
+            slot->bridgeStage.store(5);
+            VLOG(@"ViPER creation failed: %s", e.what());
+        } catch (...) {
+            slot->bridgeStage.store(5);
+            VLOG(@"ViPER creation failed");
+        }
     });
 }
 
@@ -299,6 +326,7 @@ OSStatus hook_AudioUnitRender(AudioUnit unit, AudioUnitRenderActionFlags *flags,
     }
     const bool ok = Process(*s, b, io, frames);
     s->processed.store(ok, std::memory_order_relaxed);
+    if (ok) s->processedCalls.fetch_add(1, std::memory_order_relaxed);
     if (ok) AtomicMax(s->peakOut, BufferPeak(*s, io, frames));
     return rc;
 }
@@ -308,6 +336,8 @@ OSStatus hook_AudioComponentInstanceDispose(AudioComponentInstance unit) {
         if (s.unit.load() != unit) continue;
         ViperBridge *b = s.bridge.exchange(nullptr);
         s.bridgePending.store(false);
+        s.bridgeStage.store(0);
+        s.processedCalls.store(0);
         s.formatKnown = s.supported = false;
         s.calls.store(0);
         s.unit.store(nullptr, std::memory_order_release);
@@ -318,7 +348,22 @@ OSStatus hook_AudioComponentInstanceDispose(AudioComponentInstance unit) {
     return orig_AudioComponentInstanceDispose(unit);
 }
 
+// The package can be removed while mediaserverd keeps the dylib loaded:
+// stand down (no processing, not reported alive) once the file is gone.
+void CheckStillInstalled() {
+    if (gUninstalled || gDylibPath.empty()) return;
+    if (access(gDylibPath.c_str(), F_OK) == 0) return;
+    gUninstalled = true;
+    gEnabled.store(false);
+    if (gAliveToken < 0) notify_register_check(VIPER_KEY_ALIVE, &gAliveToken);
+    notify_set_state(gAliveToken, 0);
+    VLOG(@"tweak removed, standing down");
+}
+
 void PublishStatus() {
+    static unsigned tick = 0;
+    if (++tick % 8 == 0) CheckStillInstalled();
+    if (gUninstalled) return;
     if (gStatusToken < 0) notify_register_check(VIPER_KEY_STATUS, &gStatusToken);
     uint32_t flags = gHooked.load() ? VIPER_STATUS_HOOKED : 0;
     uint32_t sr = 0;
@@ -350,7 +395,8 @@ void WriteProbe() {
     [r appendFormat:@"ViPER Player System %d — %@\n", VIPER_TWEAK_VERSION, [NSDate date]];
     [r appendFormat:@"enabled %d, target %d, state gen %u, kernel gen %u\n", gEnabled.load(), gTargetMode.load(),
                     gStateGen, gKernelGen];
-    [r appendString:@"type/sub  bus  format              calls   frames  peak    proc\n"];
+    [r appendFormat:@"mediaserverd pid %d, up %.0f s\n", getpid(), [[NSProcessInfo processInfo] systemUptime] - gStartUptime];
+    [r appendString:@"type/sub  bus  format              calls   frames  peak    proc  viper  done\n"];
     for (auto &s : gSlots) {
         if (!s.unit.load()) continue;
         NSString *fmt = s.formatKnown
@@ -358,9 +404,12 @@ void WriteProbe() {
                                          s.sampleRate, s.interleaved ? @"int" : @"pla"]
             : @"?";
         const float pk = s.reportPeak.exchange(0);
-        [r appendFormat:@"%@/%@ %3u  %-19@ %7llu %6u  %5.1fdB %@\n", FourCC(s.type), FourCC(s.subtype), s.bus, fmt,
-                        s.calls.load(), s.lastFrames.load(), pk > 0 ? 20 * log10f(pk) : -999.0f,
-                        WantsProcessing(s) ? (s.processed.load() ? @"yes" : @"pending") : @"-"];
+        static NSString *const stages[] = { @"none", @"queued", @"created", @"configured", @"ready", @"FAILED" };
+        const int st = s.bridgeStage.load();
+        [r appendFormat:@"%@/%@ %3u  %-19@ %7llu %6u  %5.1fdB %@  %@  %llu\n", FourCC(s.type), FourCC(s.subtype),
+                        s.bus, fmt, s.calls.load(), s.lastFrames.load(), pk > 0 ? 20 * log10f(pk) : -999.0f,
+                        WantsProcessing(s) ? (s.processed.load() ? @"yes" : @"pending") : @"-",
+                        stages[st >= 0 && st <= 5 ? st : 0], s.processedCalls.load()];
     }
     [r writeToFile:[LinkDir() stringByAppendingPathComponent:@VIPER_PROBE_FILE] atomically:YES
           encoding:NSUTF8StringEncoding error:nil];
@@ -368,6 +417,9 @@ void WriteProbe() {
 }
 
 void InitMediaserverd() {
+    gStartUptime = [[NSProcessInfo processInfo] systemUptime];
+    Dl_info info;
+    if (dladdr(reinterpret_cast<void *>(&InitMediaserverd), &info) && info.dli_fname) gDylibPath = info.dli_fname;
     gQueue = dispatch_queue_create("com.1992ade.viperplayer.system", DISPATCH_QUEUE_SERIAL);
     MSHookFunction(reinterpret_cast<void *>(&AudioUnitRender), reinterpret_cast<void *>(&hook_AudioUnitRender),
                    reinterpret_cast<void **>(&orig_AudioUnitRender));
@@ -444,10 +496,36 @@ static NSString *HexName(NSString *s) {
 static NSString *gLastDevice;
 static NSString *gLastKernel;
 
+static NSDate *SyncDate(NSString *dir) {
+    if (!dir) return nil;
+    NSDictionary *a = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:[dir stringByAppendingPathComponent:@"sync.json"] error:nil];
+    return a.fileModificationDate;
+}
+
+// ViPER Player (sandboxed, container) and ViPER4iOS (jbroot) can both drive
+// the tweak: share each one's settings snapshot with the other, and use the
+// command files of whichever changed its settings last.
+static NSString *NewestSource(void) {
+    NSString *player = AppLinkDir();
+    NSString *standalone = [LinkDir() stringByAppendingPathComponent:@"standalone"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (player && [fm fileExistsAtPath:player] && [fm fileExistsAtPath:standalone]) {
+        CopyReplacing([player stringByAppendingPathComponent:@"sync.json"],
+                      [standalone stringByAppendingPathComponent:@"peer.json"]);
+        CopyReplacing([standalone stringByAppendingPathComponent:@"sync.json"],
+                      [player stringByAppendingPathComponent:@"peer.json"]);
+    }
+    NSDate *p = SyncDate(player), *s = SyncDate(standalone);
+    if (p && (!s || [p compare:s] != NSOrderedAscending)) return player;
+    if (s) return standalone;
+    return player;
+}
+
 static void RelayToMediaserverd(void) {
-    NSString *src = AppLinkDir();
+    NSString *src = NewestSource();
     if (!src) {
-        VLOG(@"ViPER Player container not found");
+        VLOG(@"no ViPER app settings found");
         return;
     }
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -487,7 +565,15 @@ static void RelayProbeToApp(void) {
                   [dst stringByAppendingPathComponent:@VIPER_PROBE_FILE]);
 }
 
+static void PublishProvider(void) {
+    static int token = -1;
+    if (token < 0) notify_register_check(VIPER_KEY_PROVIDER, &token);
+    BOOL standalone = [[NSFileManager defaultManager] fileExistsAtPath:JBPath("/Applications/ViPER4iOS.app")];
+    notify_set_state(token, standalone ? VIPER_PROVIDER_STANDALONE : VIPER_PROVIDER_PLAYER);
+}
+
 static void InitSpringBoard(void) {
+    PublishProvider();
     dispatch_queue_t q = dispatch_queue_create("com.1992ade.viperplayer.relay", DISPATCH_QUEUE_SERIAL);
     int token;
     notify_register_dispatch(VIPER_NOTE_APP_CHANGED, &token, q, ^(int) { RelayToMediaserverd(); });

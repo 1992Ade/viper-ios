@@ -24,3 +24,8 @@ bool viper_link_read_status(uint64_t *out) {
     static int token = -1;
     return read_state(VIPER_KEY_STATUS, &token, out);
 }
+
+bool viper_link_read_provider(uint64_t *out) {
+    static int token = -1;
+    return read_state(VIPER_KEY_PROVIDER, &token, out);
+}

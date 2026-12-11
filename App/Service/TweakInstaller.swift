@@ -7,7 +7,7 @@ enum TweakInstaller {
     enum Scheme: String { case roothide, rootless }
 
     static func packageURL(_ scheme: Scheme) -> URL? {
-        Bundle.main.url(forResource: "ViPERPlayerSystem-\(scheme.rawValue)", withExtension: "deb")
+        Bundle.main.url(forResource: "ViPERPlayerSystem-\(scheme.rawValue)", withExtension: "payload")
     }
 
     static var isBundled: Bool { packageURL(.roothide) != nil || packageURL(.rootless) != nil }
@@ -19,7 +19,11 @@ enum TweakInstaller {
         let dst = FileManager.default.temporaryDirectory
             .appendingPathComponent("com.1992ade.viperplayer.system-\(scheme.rawValue).deb")
         try? FileManager.default.removeItem(at: dst)
-        guard (try? FileManager.default.copyItem(at: src, to: dst)) != nil else { return false }
+        // The bundled file is "VIPERDEB" + the .deb: the header keeps Xcode
+        // from treating the ar archive as a library and stripping it.
+        guard let data = try? Data(contentsOf: src), data.count > 8,
+              data.prefix(8) == Data("VIPERDEB".utf8),
+              (try? data.dropFirst(8).write(to: dst)) != nil else { return false }
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }).first?.rootViewController
         else { return false }

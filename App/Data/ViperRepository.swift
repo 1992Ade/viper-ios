@@ -49,9 +49,7 @@ final class ViperRepository: ObservableObject {
 
     private init() {
         let fm = FileManager.default
-        let dir = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                               appropriateFor: nil, create: true))
-            ?? fm.temporaryDirectory
+        let dir = ViperPlatform.appSupport
         let viperDir = dir.appendingPathComponent("ViPER", isDirectory: true)
         try? fm.createDirectory(at: viperDir, withIntermediateDirectories: true)
         fileURL = viperDir.appendingPathComponent("viper_db.json")
@@ -309,6 +307,15 @@ final class ViperRepository: ObservableObject {
     func setFloatPreference(_ key: String, _ value: Float) {
         defaults.set(value, forKey: k(key))
         preferencesVersion += 1
+    }
+
+    func getLongPreference(_ key: String, _ def: Int64 = 0) -> Int64 {
+        (defaults.object(forKey: k(key)) as? NSNumber)?.int64Value ?? def
+    }
+
+    /// Bookkeeping value: does not bump preferencesVersion.
+    func setLongPreference(_ key: String, _ value: Int64) {
+        defaults.set(NSNumber(value: value), forKey: k(key))
     }
 
     func getStringPreference(_ key: String, _ def: String = "") -> String {

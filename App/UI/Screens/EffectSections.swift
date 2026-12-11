@@ -330,23 +330,25 @@ struct MasterLimiterRows: View {
             descriptionRes: "effect_desc_master_limiter", icon: "slider.horizontal.3",
             hasEnableSwitch: false, initiallyExpanded: true
         ) {
-            // iOS addition: headroom before ViPER (see README, "Pré-ampli").
-            LabeledSlider(
-                label: L("label_pre_gain"), value: viewModel.preGainDb,
-                onValueChange: { viewModel.setPreGain(($0 * 2).rounded() / 2) }, valueRange: -12.0...0.0,
-                enabled: !viewModel.systemMode,
-                valueLabel: fmt("%.1f dB", Double(viewModel.preGainDb)),
-                edit: SliderEdit(displayValue: Double(viewModel.preGainDb), displayRange: -12.0...0.0, decimals: 1, unit: "dB") {
-                    viewModel.setPreGain(Float($0).coerceIn(-12, 0))
-                }
-            )
-            Text(L(viewModel.systemMode ? "pre_gain_hint_system" : "pre_gain_hint"))
-                .font(VFont.bodySmall)
-                .foregroundColor(VColor.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, UiDimens.standard)
-                .padding(.bottom, UiDimens.small)
+            if !ViperPlatform.isStandalone {
+                // iOS addition: headroom before ViPER (see README, "Pré-ampli").
+                LabeledSlider(
+                    label: L("label_pre_gain"), value: viewModel.preGainDb,
+                    onValueChange: { viewModel.setPreGain(($0 * 2).rounded() / 2) }, valueRange: -12.0...0.0,
+                    enabled: !viewModel.systemMode,
+                    valueLabel: fmt("%.1f dB", Double(viewModel.preGainDb)),
+                    edit: SliderEdit(displayValue: Double(viewModel.preGainDb), displayRange: -12.0...0.0, decimals: 1, unit: "dB") {
+                        viewModel.setPreGain(Float($0).coerceIn(-12, 0))
+                    }
+                )
+                Text(L(viewModel.systemMode ? "pre_gain_hint_system" : "pre_gain_hint"))
+                    .font(VFont.bodySmall)
+                    .foregroundColor(VColor.onSurfaceVariant)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, UiDimens.standard)
+                    .padding(.bottom, UiDimens.small)
+            }
             LabeledSlider(
                 label: L("label_output_volume"), value: outputVolume,
                 onValueChange: { viewModel.applyPref(e.outputVolume, $0) }, valueRange: 0.01...2.0,

@@ -294,3 +294,36 @@
 "effect_desc_speaker_correction" = "Applies a tuned correction filter to compensate for the tonal imbalances of the device's built-in speakers — their bass rolloff, midrange peaks, and uneven treble. The result is a flatter, more natural, and less fatiguing sound from the phone speaker.<br><br>Only enable this when listening through the built-in speakers. Disable it for headphones or external speakers, as the filter is tuned specifically for the internal transducers.";
 "android_cancel" = "Cancel";
 "android_ok" = "OK";
+
+/* iOS additions */
+"label_pre_gain" = "Pre-amp";
+"system_mode_title" = "System-wide processing";
+"system_mode_desc" = "Requires a jailbroken device with the ViPER Player tweak installed. When enabled, ViPER processes the sound of every app inside the system audio server, before the volume is applied as on Android, and the player's built-in engine is bypassed.";
+"system_mode_enable" = "Process system audio";
+"system_tweak_missing" = "Tweak not detected";
+"system_tweak_section" = "Jailbreak tweak";
+"system_tweak_version" = "Tweak version";
+"system_settings_received" = "Settings received";
+"system_hooked" = "Audio server hooked";
+"system_format_unsupported" = "Unsupported format";
+"system_peak_in" = "Input peak";
+"system_peak_out" = "Output peak";
+"system_peak_hint" = "Play something and change the volume: if the input peak does not move, ViPER is processing before the volume, as on Android.";
+"system_target" = "Processed audio units";
+"system_target_auto" = "Auto (mixer)";
+"system_target_output" = "Output unit";
+"system_target_both" = "Mixer and output";
+"system_target_probe" = "Observe only";
+"system_probe" = "Audio report";
+"system_probe_copy" = "Copy report";
+"system_player_section" = "Player engine";
+"system_player_bypassed" = "Bypassed (system mode)";
+"status_yes" = "Yes";
+"status_no" = "No";
+"status_silence" = "Silence";
+"pre_gain_hint" = "Needed without jailbreak: iOS applies the volume after ViPER, so the effects get no headroom and bass or clarity get crushed. Lowering the pre-amp gives them the room Android gets at medium volume; raise the phone volume to compensate.";
+"pre_gain_hint_system" = "Not used in system-wide mode: the tweak processes the sound before the volume, as on Android.";
+"system_install_hint" = "Install the tweak: choose your jailbreak type, then open the package in Sileo, Zebra or Filza and respring.";
+"system_install_roothide" = "Install for roothide (Dopamine roothide)";
+"system_install_rootless" = "Install for rootless (Dopamine, palera1n)";
+"system_install_missing" = "The tweak package is not included in this build: download it from the GitHub release.";

@@ -65,11 +65,153 @@ final class ViperService {
 
     private init() {}
 
+    // MARK: Pre-amp / system-wide mode (iOS additions)
+
+    static let prefPreGainDb = "pregain_db"
+    static let prefSystemMode = "system_mode"
+    static let defaultPreGainDb: Float = -6.0
+
+    /// Input gain before ViPER, giving its effects the headroom Android gets
+    /// from applying the stream volume first.
+    private(set) var preGainDb: Float = ViperService.defaultPreGainDb
+    /// When on, the in-app tap is bypassed and the jailbreak tweak processes
+    /// the whole system mix in mediaserverd instead.
+    private(set) var systemMode = false
+
+    /// Commands captured instead of being sent to the local bridge.
+    private var recording: [(Int32, [UInt8])]?
+    private var publishWork: DispatchWorkItem?
+    private var linkGeneration = UInt32(UInt32(Date().timeIntervalSince1970) & 0xFFFFFF)
+    private var publishedKernelKey: String?
+    private let linkQueue = DispatchQueue(label: "viper.link")
+
+    static var linkDirectory: URL { ViperService.dataDirectory("System") }
+
+    func setPreGain(_ db: Float) {
+        preGainDb = db
+        repository.setFloatPreference(Self.prefPreGainDb, db)
+        if masterEnabled { setParam(Int(VIPER_PARAM_PREGAIN_DB), .float(db)) }
+    }
+
+    func setSystemMode(_ on: Bool) {
+        guard on != systemMode else { return }
+        systemMode = on
+        repository.setBooleanPreference(Self.prefSystemMode, on)
+        FileLogger.i("Service", "System-wide mode \(on ? "on" : "off")")
+        bulkKeys.removeAll()
+        if on {
+            viper_bridge_set_enabled(bridge, false)
+            publishedKernelKey = nil
+            publishNow()
+        } else {
+            publishNow() // tells the tweak to stand down
+            applyState(currentDeviceState(), masterEnabled)
+        }
+    }
+
+    /// Asks the tweak to write its audio-unit report, then refreshes the link.
+    func requestProbe() {
+        viper_link_post_changed(true)
+    }
+
+    private func schedulePublish() {
+        publishWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.publishNow() }
+        publishWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+    }
+
+    private func record(_ body: () -> Void) -> [(Int32, [UInt8])] {
+        recording = []
+        body()
+        let out = recording ?? []
+        recording = nil
+        return out
+    }
+
+    private func publishNow() {
+        publishWork?.cancel()
+        publishWork = nil
+        let state = currentDeviceState()
+        let on = systemMode && masterEnabled
+        let saved = bulkKeys
+        let stateCmds = record {
+            setParam(Int(VIPER_PARAM_ENABLE), .bool(on))
+            guard on else { return }
+            // Pre-amp is for the in-app engine only: the tweak processes
+            // before the system volume, like Android, so it needs no headroom.
+            setParam(Int(VIPER_PARAM_PREGAIN_DB), .float(0))
+            setParam(Int(VIPER_LINK_TARGET_MODE),
+                     .int(repository.getIntPreference(ViperRepository.prefSystemTarget, Int(VIPER_TARGET_AUTO))))
+            setParam(ViperParams.paramSetFullParams, .bytes(ViperParamsSerializer.toByteArray(state)))
+            if state.ddc.enable && !state.ddc.device.isEmpty { applyDdcDevice(state.ddc.device, force: true) }
+        }
+        let kernelKey = on && state.convolver.enable ? state.convolver.kernelFile : ""
+        var kernelCmds: [(Int32, [UInt8])]?
+        if kernelKey != publishedKernelKey {
+            kernelCmds = kernelKey.isEmpty ? [] : record { applyConvolverKernel(kernelKey, force: true) }
+            publishedKernelKey = kernelKey
+        }
+        bulkKeys = saved
+        linkGeneration = (linkGeneration + 1) & 0xFFFFFF
+        let gen = linkGeneration
+        let dir = Self.linkDirectory
+        linkQueue.async {
+            do {
+                if let k = kernelCmds {
+                    try Self.encodeCommands(k, gen).write(to: dir.appendingPathComponent("kernel.cmd"), options: .atomic)
+                }
+                try Self.encodeCommands(stateCmds, gen).write(to: dir.appendingPathComponent("state.cmd"), options: .atomic)
+                viper_link_post_changed(false)
+            } catch {
+                FileLogger.e("Service", "System link write failed", error)
+            }
+        }
+    }
+
+    private static func encodeCommands(_ cmds: [(Int32, [UInt8])], _ generation: UInt32) -> Data {
+        var out = [UInt8]()
+        out.appendLE(UInt32(VIPER_CMD_MAGIC))
+        out.appendLE(generation)
+        for (param, payload) in cmds {
+            out.appendLE(param)
+            out.appendLE(UInt32(payload.count))
+            out.append(contentsOf: payload)
+        }
+        return Data(out)
+    }
+
+    /// Generation numbers the tweak reports as loaded (nil: tweak not running).
+    func readTweakStatus() -> TweakStatus? {
+        var alive: UInt64 = 0
+        guard viper_link_read_alive(&alive), alive >> 48 != 0 else { return nil }
+        var status: UInt64 = 0
+        _ = viper_link_read_status(&status)
+        return TweakStatus(
+            version: Int(alive >> 48),
+            loadedGeneration: UInt32((alive >> 24) & 0xFFFFFF),
+            expectedGeneration: linkGeneration,
+            sampleRate: Int(status >> 32),
+            flags: Int((status >> 24) & 0xFF),
+            counter: Int((status >> 16) & 0xFF),
+            peakInDb: Self.peak(UInt8((status >> 8) & 0xFF)),
+            peakOutDb: Self.peak(UInt8(status & 0xFF))
+        )
+    }
+
+    private static func peak(_ code: UInt8) -> Float? { code == 255 ? nil : -Float(code) / 2 }
+
+    func readProbeReport() -> String {
+        (try? String(contentsOf: Self.linkDirectory.appendingPathComponent("probe.txt"), encoding: .utf8)) ?? ""
+    }
+
     /// onCreate + ACTION_START
     func start() {
         guard audioOutputDetector == nil else { return }
         FileLogger.i("Service", "Service created")
         bootMasterEnabled = repository.getBooleanPreference(ViperRepository.prefMasterEnable)
+        preGainDb = repository.getFloatPreference(Self.prefPreGainDb, Self.defaultPreGainDb)
+        systemMode = repository.getBooleanPreference(Self.prefSystemMode)
         startAudioOutputMonitor()
     }
 
@@ -81,6 +223,14 @@ final class ViperService {
 
     func setParam(_ param: Int, _ value: ParamValue) {
         let payload = ViperParamPayload.encode(value)
+        if recording != nil {
+            recording?.append((Int32(truncatingIfNeeded: param), payload))
+            return
+        }
+        if systemMode {
+            schedulePublish()
+            return
+        }
         let rc = payload.withUnsafeBufferPointer {
             viper_bridge_set_param(bridge, Int32(param), $0.baseAddress, $0.count)
         }
@@ -88,6 +238,7 @@ final class ViperService {
     }
 
     private func pushFullState(_ state: EffectState, forceBulk: Bool = false) {
+        setParam(Int(VIPER_PARAM_PREGAIN_DB), .float(preGainDb))
         setParam(ViperParams.paramSetFullParams, .bytes(ViperParamsSerializer.toByteArray(state)))
         let hasDdc = state.ddc.enable && !state.ddc.device.isEmpty
         let hasKernel = state.convolver.enable && !state.convolver.kernelFile.isEmpty
@@ -106,6 +257,11 @@ final class ViperService {
     // MARK: State
 
     private func applyState(_ state: EffectState, _ masterOn: Bool) {
+        if systemMode {
+            viper_bridge_set_enabled(bridge, false)
+            schedulePublish()
+            return
+        }
         if !masterOn {
             viper_bridge_set_enabled(bridge, false)
             return
@@ -325,6 +481,22 @@ final class ViperService {
             arch: getString(Int32(VIPER_GET_ARCHITECTURE))
         )
     }
+}
+
+struct TweakStatus {
+    let version: Int
+    let loadedGeneration: UInt32
+    let expectedGeneration: UInt32
+    let sampleRate: Int
+    let flags: Int
+    let counter: Int
+    let peakInDb: Float?
+    let peakOutDb: Float?
+
+    var processing: Bool { flags & Int(VIPER_STATUS_PROCESSING) != 0 }
+    var hooked: Bool { flags & Int(VIPER_STATUS_HOOKED) != 0 }
+    var unsupported: Bool { flags & Int(VIPER_STATUS_UNSUPPORTED) != 0 }
+    var settingsReceived: Bool { loadedGeneration == expectedGeneration }
 }
 
 // MARK: - Helpers shared with the view model

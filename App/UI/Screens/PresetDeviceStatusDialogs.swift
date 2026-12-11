@@ -308,39 +308,126 @@ struct DeviceDialog: View {
     }
 }
 
-// MARK: - DriverStatusDialog
+// MARK: - SystemModeDialog
+// iOS: the Android driver status button becomes the switch for the
+// system-wide jailbreak tweak, with the status of both engines.
 
-struct DriverStatusDialog: View {
+struct SystemModeDialog: View {
     @ObservedObject var viewModel: MainViewModel
     let onDismiss: () -> Void
 
     private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
+    private var targetLabels: [String] {
+        [L("system_target_auto"), L("system_target_output"), L("system_target_both"), L("system_target_probe")]
+    }
+
+    private func db(_ v: Float?) -> String {
+        guard let v = v else { return L("status_silence") }
+        return fmt("%.1f dB", Double(v))
+    }
+
     var body: some View {
+        let t = viewModel.tweakStatus
         let s = viewModel.driverStatus
         WideAlertFrame {
-            ListTitle(title: L("menu_driver_status"), onClose: onDismiss)
+            ListTitle(title: L("system_mode_title"), onClose: onDismiss)
         } content: {
-            if !s.installed {
-                Text(L("driver_not_found")).font(VFont.bodyLarge).foregroundColor(VColor.error)
-            } else {
-                DialogCard {
-                    InfoRow(label: L("driver_version_code"), value: String(s.versionCode))
-                    RowDivider()
-                    InfoRow(label: L("driver_version_name"), value: s.versionName)
-                    RowDivider()
-                    InfoRow(label: L("driver_architecture"), value: s.architecture)
-                    RowDivider()
-                    InfoRow(label: L("driver_streaming"), value: s.streaming ? L("status_active") : L("status_inactive"))
-                    RowDivider()
-                    InfoRow(label: L("driver_sampling_rate"),
-                            value: s.samplingRate > 0 ? "\(s.samplingRate) Hz" : L("status_unknown"))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(L("system_mode_desc")).font(VFont.bodyMedium).foregroundColor(VColor.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
+                    DialogCard {
+                        ToggleRow(
+                            label: L("system_mode_enable"),
+                            checked: viewModel.systemMode,
+                            onCheckedChange: { on in
+                                if on && t == nil { return }
+                                viewModel.setSystemMode(on)
+                            },
+                            subtitle: t == nil ? L("system_tweak_missing") : nil
+                        )
+                    }
+                    if t == nil {
+                        // iOS: install the bundled tweak through Sileo/Zebra/Filza.
+                        Text(L(TweakInstaller.isBundled ? "system_install_hint" : "system_install_missing"))
+                            .font(VFont.bodySmall).foregroundColor(VColor.onSurfaceVariant)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if TweakInstaller.isBundled {
+                            M3Button(title: L("system_install_roothide"), kind: .filled) {
+                                TweakInstaller.share(.roothide)
+                            }
+                            M3Button(title: L("system_install_rootless"), kind: .tonal) {
+                                TweakInstaller.share(.rootless)
+                            }
+                        }
+                    }
+                    if let t = t {
+                        DialogSectionLabel(label: L("system_tweak_section"))
+                        DialogCard {
+                            InfoRow(label: L("system_tweak_version"), value: String(t.version))
+                            RowDivider()
+                            InfoRow(label: L("system_settings_received"),
+                                    value: viewModel.systemMode ? (t.settingsReceived ? L("status_yes") : L("status_no")) : "—")
+                            RowDivider()
+                            InfoRow(label: L("system_hooked"), value: t.hooked ? L("status_yes") : L("status_no"))
+                            RowDivider()
+                            InfoRow(label: L("driver_streaming"),
+                                    value: t.unsupported ? L("system_format_unsupported")
+                                        : (t.processing ? L("status_active") : L("status_inactive")))
+                            RowDivider()
+                            InfoRow(label: L("driver_sampling_rate"),
+                                    value: t.sampleRate > 0 ? "\(t.sampleRate) Hz" : L("status_unknown"))
+                            RowDivider()
+                            InfoRow(label: L("system_peak_in"), value: db(t.peakInDb))
+                            RowDivider()
+                            InfoRow(label: L("system_peak_out"), value: db(t.peakOutDb))
+                        }
+                        Text(L("system_peak_hint")).font(VFont.bodySmall).foregroundColor(VColor.onSurfaceVariant)
+                            .fixedSize(horizontal: false, vertical: true)
+                        LabeledDropdown(
+                            label: L("system_target"),
+                            selectedValue: targetLabels[max(0, min(3, viewModel.systemTarget))],
+                            options: targetLabels,
+                            onOptionSelected: { i, _ in viewModel.setSystemTarget(i) }
+                        )
+                        M3Button(title: L("system_probe"), kind: .tonal) { viewModel.requestProbeReport() }
+                        if !viewModel.probeReport.isEmpty {
+                            Text(viewModel.probeReport)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(VColor.onSurface)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(VColor.surfaceContainerLow))
+                            M3Button(title: L("system_probe_copy"), kind: .text) {
+                                UIPasteboard.general.string = viewModel.probeReport
+                            }
+                        }
+                    }
+                    DialogSectionLabel(label: L("system_player_section"))
+                    DialogCard {
+                        if !s.installed {
+                            InfoRow(label: L("menu_driver_status"), value: L("driver_not_found"))
+                        } else {
+                            InfoRow(label: L("driver_version_name"), value: s.versionName)
+                            RowDivider()
+                            InfoRow(label: L("driver_architecture"), value: s.architecture)
+                            RowDivider()
+                            InfoRow(label: L("driver_streaming"),
+                                    value: viewModel.systemMode ? L("system_player_bypassed")
+                                        : (s.streaming ? L("status_active") : L("status_inactive")))
+                            RowDivider()
+                            InfoRow(label: L("driver_sampling_rate"),
+                                    value: s.samplingRate > 0 ? "\(s.samplingRate) Hz" : L("status_unknown"))
+                        }
+                    }
                 }
             }
+            .frame(maxHeight: UIScreen.main.bounds.height * 0.65)
         } buttons: {
             EmptyView()
         }
-        .onReceive(timer) { _ in viewModel.queryDriverStatus() }
-        .onAppear { viewModel.queryDriverStatus() }
+        .onReceive(timer) { _ in viewModel.queryDriverStatus(); viewModel.queryTweakStatus() }
+        .onAppear { viewModel.queryDriverStatus(); viewModel.queryTweakStatus() }
     }
 }

@@ -14,44 +14,22 @@ struct EqCurveGraph: View {
 
     var body: some View {
         let freqLabels = BuiltinPresets.eqGraphLabelsForCount(bandCount)
-        Canvas { ctx, size in
+        // Path shapes + positioned labels instead of Canvas (iOS 15) so the
+        // app keeps an iOS 14 deployment target.
+        GeometryReader { geo in
+            let size = geo.size
             let paddingLeft = UiDimens.chipHeight
             let paddingRight = UiDimens.standard
             let paddingTop = UiDimens.iconLarge
             let paddingBottom = UiDimens.chipHeight
             let graphWidth = size.width - paddingLeft - paddingRight
             let graphHeight = size.height - paddingTop - paddingBottom
-
-            for db in dbGridLines {
-                let y = paddingTop + graphHeight * CGFloat(1 - (db - dbMin) / (dbMax - dbMin))
-                var line = Path()
-                line.move(to: CGPoint(x: paddingLeft, y: y))
-                line.addLine(to: CGPoint(x: size.width - paddingRight, y: y))
-                ctx.stroke(line, with: .color(Color.white.opacity(25.0 / 255)), lineWidth: 1)
-                let label = db > 0 ? "+\(Int(db))" : (db == 0 ? "0" : "\(Int(db))")
-                ctx.draw(
-                    Text(label).font(.system(size: UiDimens.medium)).foregroundColor(Color.white.opacity(120.0 / 255)),
-                    at: CGPoint(x: paddingLeft - UiDimens.xSmall, y: y), anchor: .trailing
-                )
-            }
-            guard bands.count >= bandCount, bandCount > 1 else { return }
-
-            let points: [CGPoint] = bands.prefix(bandCount).enumerated().map { i, db in
-                let x = paddingLeft + graphWidth * CGFloat(i) / CGFloat(bandCount - 1)
-                let y = paddingTop + graphHeight * CGFloat(1 - (db.coerceIn(dbMin, dbMax) - dbMin) / (dbMax - dbMin))
-                return CGPoint(x: x, y: y)
-            }
-            let curve = buildSplinePath(points)
-            var fill = curve
-            fill.addLine(to: CGPoint(x: points.last!.x, y: paddingTop + graphHeight))
-            fill.addLine(to: CGPoint(x: points.first!.x, y: paddingTop + graphHeight))
-            fill.closeSubpath()
-            ctx.fill(fill, with: .linearGradient(
-                Gradient(colors: [VColor.primary.opacity(0.35), .clear]),
-                startPoint: CGPoint(x: 0, y: paddingTop), endPoint: CGPoint(x: 0, y: paddingTop + graphHeight)
-            ))
-            ctx.stroke(curve, with: .color(VColor.primary), lineWidth: UiDimens.tiny)
-
+            let gridY: (Float) -> CGFloat = { db in paddingTop + graphHeight * CGFloat(1 - (db - dbMin) / (dbMax - dbMin)) }
+            let hasCurve = bands.count >= bandCount && bandCount > 1
+            let points: [CGPoint] = hasCurve ? bands.prefix(bandCount).enumerated().map { i, db in
+                CGPoint(x: paddingLeft + graphWidth * CGFloat(i) / CGFloat(bandCount - 1),
+                        y: paddingTop + graphHeight * CGFloat(1 - (db.coerceIn(dbMin, dbMax) - dbMin) / (dbMax - dbMin)))
+            } : []
             let labelStep: Int = {
                 switch bandCount {
                 case 31: return 5
@@ -62,24 +40,58 @@ struct EqCurveGraph: View {
             }()
             let showValues = bandCount <= 15
             let radius = bandCount > 15 ? UiDimens.tiny : UiDimens.mini
-            for (i, pt) in points.enumerated() {
-                ctx.fill(Path(ellipseIn: CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)),
-                         with: .color(VColor.primary))
-                if i % labelStep == 0 {
-                    ctx.draw(
-                        Text(freqLabels.indices.contains(i) ? freqLabels[i] : "")
-                            .font(.system(size: bandCount > 15 ? UiDimens.graphLabelSmall : UiDimens.graphLabel))
-                            .foregroundColor(VColor.onSurfaceVariant),
-                        at: CGPoint(x: pt.x, y: paddingTop + graphHeight + UiDimens.xLarge), anchor: .bottom
-                    )
+
+            ZStack(alignment: .topLeading) {
+                Path { p in
+                    for db in dbGridLines {
+                        p.move(to: CGPoint(x: paddingLeft, y: gridY(db)))
+                        p.addLine(to: CGPoint(x: size.width - paddingRight, y: gridY(db)))
+                    }
                 }
-                if showValues {
-                    ctx.draw(
-                        Text(fmt("%.1f", Double(bands[i])))
-                            .font(.system(size: UiDimens.medium, weight: .bold))
-                            .foregroundColor(VColor.primary),
-                        at: CGPoint(x: pt.x, y: pt.y - UiDimens.compact), anchor: .bottom
-                    )
+                .stroke(Color.white.opacity(25.0 / 255), lineWidth: 1)
+                ForEach(dbGridLines, id: \.self) { db in
+                    Text(db > 0 ? "+\(Int(db))" : (db == 0 ? "0" : "\(Int(db))"))
+                        .font(.system(size: UiDimens.medium)).foregroundColor(Color.white.opacity(120.0 / 255))
+                        .fixedSize()
+                        .frame(width: 40, alignment: .trailing)
+                        .position(x: paddingLeft - UiDimens.xSmall - 20, y: gridY(db))
+                }
+                if hasCurve {
+                    let curve = buildSplinePath(points)
+                    Path { p in
+                        p.addPath(curve)
+                        p.addLine(to: CGPoint(x: points.last!.x, y: paddingTop + graphHeight))
+                        p.addLine(to: CGPoint(x: points.first!.x, y: paddingTop + graphHeight))
+                        p.closeSubpath()
+                    }
+                    .fill(LinearGradient(
+                        gradient: Gradient(colors: [VColor.primary.opacity(0.35), .clear]),
+                        startPoint: UnitPoint(x: 0, y: paddingTop / max(size.height, 1)),
+                        endPoint: UnitPoint(x: 0, y: (paddingTop + graphHeight) / max(size.height, 1))
+                    ))
+                    curve.stroke(VColor.primary, lineWidth: UiDimens.tiny)
+                    ForEach(0..<points.count, id: \.self) { i in
+                        let pt = points[i]
+                        Circle().fill(VColor.primary)
+                            .frame(width: radius * 2, height: radius * 2)
+                            .position(pt)
+                        if i % labelStep == 0 {
+                            Text(freqLabels.indices.contains(i) ? freqLabels[i] : "")
+                                .font(.system(size: bandCount > 15 ? UiDimens.graphLabelSmall : UiDimens.graphLabel))
+                                .foregroundColor(VColor.onSurfaceVariant)
+                                .fixedSize()
+                                .frame(height: 30, alignment: .bottom)
+                                .position(x: pt.x, y: paddingTop + graphHeight + UiDimens.xLarge - 15)
+                        }
+                        if showValues {
+                            Text(fmt("%.1f", Double(bands[i])))
+                                .font(.system(size: UiDimens.medium, weight: .bold))
+                                .foregroundColor(VColor.primary)
+                                .fixedSize()
+                                .frame(height: 30, alignment: .bottom)
+                                .position(x: pt.x, y: pt.y - UiDimens.compact - 15)
+                        }
+                    }
                 }
             }
         }

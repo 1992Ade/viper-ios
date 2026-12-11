@@ -16,7 +16,7 @@ PROJECT_PATH = File.join(VLC, 'VLC.xcodeproj')
 TARGET_NAME = 'VLC-iOS'
 DISPLAY_NAME = 'ViPER Player'
 BUNDLE_ID = 'com.1992ade.viperplayer'
-DEPLOYMENT_TARGET = '15.0'
+DEPLOYMENT_TARGET = '14.0'
 
 # Forced includes: ViPERDSP relies on transitive standard headers.
 DSP_CXX_FLAGS = '-std=c++17 -O3 -include cstdint -include cstring -include cstddef -include cmath -include cstdlib'
@@ -111,6 +111,15 @@ variant.children.each do |ref|
   project.root_object.known_regions |= [lang]
 end
 
+# --- Jailbreak tweak packages shipped inside the app (copied by CI into
+#     Resources/Tweak; the app hands them to Sileo/Zebra/Filza).
+Dir[File.join(ROOT, 'Resources', 'Tweak', '*.deb')].sort.each do |path|
+  next if viper_group.files.any? { |f| f.real_path.to_s == path }
+  ref = viper_group.new_reference(path)
+  ref.source_tree = '<absolute>'
+  target.resources_build_phase.add_file_reference(ref)
+end
+
 # --- Build settings
 target.build_configurations.each do |config|
   s = config.build_settings
@@ -137,7 +146,7 @@ project.save
 bridging = File.join(VLC, 'Sources', 'Headers', 'VLC-iOS-Bridging-Header.h')
 text = File.read(bridging)
 unless text.include?('ViperBridge.h')
-  File.write(bridging, text + "\n// ViPER Player\n#import \"ViperBridge.h\"\n#import \"ViperAudioTap.h\"\n")
+  File.write(bridging, text + "\n// ViPER Player\n#import \"ViperBridge.h\"\n#import \"ViperAudioTap.h\"\n#import \"ViperSystemLink.h\"\n")
 end
 
 # --- Prefix header: VLC's PCH imports ObjC frameworks unguarded, which breaks
@@ -169,5 +178,53 @@ FileUtils.rm_rf(File.join(assets, 'AppIcon.appiconset'))
 FileUtils.cp_r(File.join(ROOT, 'Resources', 'Icon', 'AppIcon.appiconset'), assets)
 FileUtils.rm_rf(File.join(assets, 'ViperTab.imageset'))
 FileUtils.cp_r(File.join(ROOT, 'Resources', 'Icon', 'ViperTab.imageset'), assets)
+
+# --- Branding: no VLC cone or orange (VLC is a VideoLAN trademark)
+brand = File.join(ROOT, 'Resources', 'Branding')
+{
+  File.join(assets, 'vlc-xmas.imageset') => %w[vlc-xmas.png vlc-xmas@2x.png vlc-xmas@3x.png],
+  File.join(assets, 'LaunchScreen', 'LaunchCone.imageset') => %w[LaunchCone.png LaunchCone@2x.png LaunchCone@3x.png],
+  File.join(assets, 'NetworkController', 'vlc-sharing.imageset') => %w[menuCone.png menuCone@2x.png menuCone@3x.png],
+  File.join(VLC, 'Resources', 'iOS') => %w[VLCCone512x512.png],
+}.each do |dir, files|
+  files.each do |f|
+    abort("missing #{dir}/#{f}") unless File.exist?(File.join(dir, f))
+    FileUtils.cp(File.join(brand, f), File.join(dir, f))
+  end
+end
+
+# Launch screen background: ViPER icon background instead of VLC orange.
+launch = File.join(VLC, 'Resources', 'iOS', 'Launch Screen.storyboard')
+text = File.read(launch)
+orange_bg = 'red="1" green="0.51764705879999995" blue="0.0" alpha="1" colorSpace="calibratedRGB"'
+if text.include?(orange_bg)
+  File.write(launch, text.sub(orange_bg, 'red="0.1176" green="0.1059" blue="0.2941" alpha="1" colorSpace="calibratedRGB"'))
+end
+
+# Accent colour: ViPER violet (light theme = ViPER primary #6100ED; dark
+# themes use a lighter violet that keeps white button text readable).
+theme = File.join(VLC, 'Sources', 'UI Elements', 'PresentationTheme.swift')
+text = File.read(theme)
+if text.include?('UIColor(0xFF8800)')
+  light, rest = text.split('orangeUI: UIColor(0xFF8800)', 2)
+  text = light + 'orangeUI: UIColor(0x6100ED)' + rest.gsub('orangeUI: UIColor(0xFF8800)', 'orangeUI: UIColor(0x8A5CFF)')
+  text = text.sub('orangeDarkAccent: UIColor(0xFF8800)', 'orangeDarkAccent: UIColor(0x4F00C9)')
+             .gsub('orangeDarkAccent: UIColor(0xD57200)', 'orangeDarkAccent: UIColor(0x6100ED)')
+  File.write(theme, text)
+end
+violet = 'PresentationTheme.current.colors.orangeUI'
+{
+  'Sources/Network/Favorite/FavoriteHeaderContentView.swift' => [['UIColor.orange', violet]],
+  'Sources/Media Library/Editing/EditToolbar.swift' => [['tintColor = .orange', "tintColor = #{violet}"]],
+  'Sources/UI Elements/ActionSheet/ActionSheetCell.swift' => [['onTintColor = .orange', "onTintColor = #{violet}"]],
+  'Sources/Media Library/Editing/EditButtons.swift' => [['tintColor = .orange', "tintColor = #{violet}"]],
+  'Sources/Media Library/MediaCategoryCells/MediaGridCollectionCell.swift' => [['UIColor.orange.', "#{violet}."]],
+  'Sources/Playback/Player/VideoPlayer-iOS/Subviews/MediaNavigationBar.swift' => [['activeTintColor = .orange', "activeTintColor = #{violet}"]],
+}.each do |rel, subs|
+  path = File.join(VLC, rel)
+  text = File.read(path)
+  subs.each { |from, to| text = text.gsub(from, to) }
+  File.write(path, text)
+end
 
 puts 'ViPER integrated into VLC-iOS'

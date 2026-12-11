@@ -27,9 +27,42 @@ jobs:
           ./tests/build.sh
           ./build-test/bridge_test
 
-  ipa:
+  deb:
     runs-on: macos-15
     needs: dsp-tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Fetch ViPERDSP
+        run: git submodule update --init --depth 1 ViPERDSP
+
+      - name: Select Xcode
+        run: (sudo xcode-select -s /Applications/Xcode_16.4.app || true) && xcodebuild -version
+
+      - name: Theos (roothide fork, also builds rootless)
+        run: |
+          brew install ldid dpkg make xz >/dev/null
+          git clone --recursive --depth 1 https://github.com/roothide/theos "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Build packages
+        working-directory: jailbreak
+        run: |
+          for scheme in roothide rootless; do
+            gmake clean >/dev/null 2>&1 || true
+            gmake package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=$scheme
+          done
+          ls -la packages
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViPER-Player-System
+          path: jailbreak/packages/*.deb
+
+  ipa:
+    runs-on: macos-15
+    needs: [dsp-tests, deb]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +74,18 @@ jobs:
       - name: Pods
         working-directory: vlc-ios
         run: pod install
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViPER-Player-System
+          path: debs
+
+      - name: Bundle tweak packages
+        run: |
+          mkdir -p Resources/Tweak
+          cp debs/*_iphoneos-arm64e.deb Resources/Tweak/ViPERPlayerSystem-roothide.deb
+          cp debs/*_iphoneos-arm64.deb Resources/Tweak/ViPERPlayerSystem-rootless.deb
+          ls -la Resources/Tweak
 
       - name: Integrate ViPER
         run: ruby scripts/integrate.rb
@@ -76,6 +121,8 @@ jobs:
           mkdir -p Payload
           cp -R "$APP" "Payload/ViPER Player.app"
           zip -qry ViPER-Player.ipa Payload
+          ls "Payload/ViPER Player.app" | grep -E "\.deb$|^(en|fr|ja)\.lproj$"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "Payload/ViPER Player.app/Info.plist"
           ls -la ViPER-Player.ipa
 
       - uses: actions/upload-artifact@v4
@@ -91,7 +138,7 @@ jobs:
           git tag -f latest
           git push -f origin latest
           gh release delete latest --yes || true
-          gh release create latest ViPER-Player.ipa \
+          gh release create latest ViPER-Player.ipa debs/*.deb \
             --title "ViPER Player (latest)" \
-            --notes "Build of ${GITHUB_SHA::7}. Sideload the .ipa (AltStore, Sideloadly, TrollStore)." \
+            --notes "Build of ${GITHUB_SHA::7}. Sideload the .ipa (AltStore, Sideloadly, TrollStore). Jailbreak (optional, experimental): install the roothide or rootless .deb for system-wide processing." \
             --prerelease

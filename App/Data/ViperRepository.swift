@@ -16,6 +16,7 @@ final class ViperRepository: ObservableObject {
     static let prefGlobalMode = "global_mode"
     static let prefDebugMode = "debug_mode"
     static let prefV2Initialized = "v2_initialized"
+    static let prefSystemTarget = "system_target"
 
     // MARK: Tables
 

@@ -106,8 +106,15 @@ enum VFont {
 // MARK: - Strings (R.string.* → Viper.strings)
 
 /// stringResource(R.string.key)
+private let viperEnglishBundle: Bundle? =
+    Bundle.main.path(forResource: "en", ofType: "lproj").flatMap { Bundle(path: $0) }
+
+/// Viper.strings lookup; keys a language does not have fall back to English.
 func L(_ key: String) -> String {
-    NSLocalizedString(key, tableName: "Viper", bundle: .main, value: key, comment: "")
+    let missing = "\u{1}"
+    let s = NSLocalizedString(key, tableName: "Viper", bundle: .main, value: missing, comment: "")
+    if s != missing { return s }
+    return viperEnglishBundle?.localizedString(forKey: key, value: key, table: "Viper") ?? key
 }
 
 /// stringResource(R.string.key, args…) — Android %1$s became %1$@ in Viper.strings.

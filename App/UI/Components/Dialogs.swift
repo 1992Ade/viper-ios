@@ -534,12 +534,13 @@ struct RichText: View {
     let text: String
 
     var body: some View {
-        Text(Self.parse(text))
+        Self.parse(text)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    static func parse(_ html: String) -> AttributedString {
-        var out = AttributedString()
+    /// Concatenated Text runs (AttributedString needs iOS 15).
+    static func parse(_ html: String) -> Text {
+        var out = Text("")
         var bold = false
         var rest = Substring(html.replacingOccurrences(of: "<br>", with: "\n")
             .replacingOccurrences(of: "<br/>", with: "\n"))
@@ -548,9 +549,8 @@ struct RichText: View {
             if rest.hasPrefix("</b>") { bold = false; rest = rest.dropFirst(4); continue }
             let next = rest.firstIndex(of: "<") ?? rest.endIndex
             let chunkEnd = next == rest.startIndex ? rest.index(after: next) : next
-            var piece = AttributedString(String(rest[rest.startIndex..<chunkEnd]))
-            if bold { piece.font = .system(size: 14, weight: .bold) }
-            out += piece
+            let piece = Text(String(rest[rest.startIndex..<chunkEnd]))
+            out = out + (bold ? piece.font(.system(size: 14, weight: .bold)) : piece)
             rest = rest[chunkEnd...]
         }
         return out

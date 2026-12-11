@@ -28,6 +28,11 @@ final class MainViewModel: ObservableObject {
     @Published private(set) var vdcFileList: [String] = []
     @Published private(set) var kernelFileList: [String] = []
     @Published private(set) var debugModeEnabled = false
+    @Published private(set) var preGainDb: Float = ViperService.defaultPreGainDb
+    @Published private(set) var systemMode = false
+    @Published private(set) var systemTarget = 0
+    @Published private(set) var tweakStatus: TweakStatus?
+    @Published private(set) var probeReport = ""
 
     private let repository = ViperRepository.shared
     private let service = ViperService.shared
@@ -45,6 +50,9 @@ final class MainViewModel: ObservableObject {
 
         let initialDevice = service.currentDevice
         debugModeEnabled = repository.getBooleanPreference(ViperRepository.prefDebugMode)
+        preGainDb = service.preGainDb
+        systemMode = service.systemMode
+        systemTarget = repository.getIntPreference(ViperRepository.prefSystemTarget, Int(VIPER_TARGET_AUTO))
         uiState = loadEffectStateFromPrefs(repository, uiState)
         let dbName = repository.getDeviceSettings(initialDevice.id)?.deviceName ?? initialDevice.name
         uiState.activeDeviceName = dbName
@@ -938,6 +946,36 @@ final class MainViewModel: ObservableObject {
             streaming: streaming,
             samplingRate: status.sampleRate
         )
+    }
+
+    // MARK: - Pre-amp / system-wide mode (iOS additions)
+
+    func setPreGain(_ db: Float) {
+        preGainDb = db
+        service.setPreGain(db)
+    }
+
+    func setSystemMode(_ on: Bool) {
+        systemMode = on
+        service.setSystemMode(on)
+    }
+
+    func setSystemTarget(_ mode: Int) {
+        systemTarget = mode
+        repository.setIntPreference(ViperRepository.prefSystemTarget, mode)
+        if systemMode { dispatchFullState() }
+    }
+
+    func queryTweakStatus() {
+        tweakStatus = service.readTweakStatus()
+    }
+
+    func requestProbeReport() {
+        service.requestProbe()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self else { return }
+            self.probeReport = self.service.readProbeReport()
+        }
     }
 
     func enableDebugMode() {

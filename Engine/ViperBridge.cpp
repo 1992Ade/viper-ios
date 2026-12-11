@@ -105,6 +105,7 @@ struct ViperBridge {
     bool enabled = false;
     bool configured = false;
     uint32_t sampling_rate = 0;
+    float pregain = 1.0f;
 
     float *Reserve(uint32_t frames) {
         if (buffer.size() < static_cast<size_t>(frames) * 2) {
@@ -118,6 +119,10 @@ struct ViperBridge {
     bool Run(uint32_t frames) {
         if (!enabled || !configured || frames == 0) return false;
         ScopedFlushToZero ftz;
+        if (pregain != 1.0f) {
+            float *p = buffer.data();
+            for (size_t i = 0, n = static_cast<size_t>(frames) * 2; i < n; i++) p[i] *= pregain;
+        }
         viper.Process(buffer, frames);
         return true;
     }
@@ -151,14 +156,18 @@ bool viper_bridge_configure(ViperBridge *bridge, uint32_t sampling_rate, uint32_
     return true;
 }
 
-void viper_bridge_set_enabled(ViperBridge *bridge, bool enabled) {
-    if (bridge == nullptr) return;
-    std::lock_guard<std::mutex> guard(bridge->lock);
+static void SetEnabledLocked(ViperBridge *bridge, bool enabled) {
     if (enabled && !bridge->enabled) {
         bridge->viper.ResetAllEffects();
         std::fill(bridge->buffer.begin(), bridge->buffer.end(), 0.0f);
     }
     bridge->enabled = enabled;
+}
+
+void viper_bridge_set_enabled(ViperBridge *bridge, bool enabled) {
+    if (bridge == nullptr) return;
+    std::lock_guard<std::mutex> guard(bridge->lock);
+    SetEnabledLocked(bridge, enabled);
 }
 
 bool viper_bridge_is_enabled(ViperBridge *bridge) {
@@ -180,7 +189,18 @@ int32_t viper_bridge_set_param(
     viper::ParamValue value;
     if (!DecodeParamValue(payload, payload_size, &value)) return -EINVAL;
     std::lock_guard<std::mutex> guard(bridge->lock);
-    return bridge->viper.DispatchParamValue(param, value) ? 0 : -EINVAL;
+    switch (param) {
+        case VIPER_PARAM_PREGAIN_DB: {
+            const float db = std::clamp(value.float_value, -24.0f, 12.0f);
+            bridge->pregain = std::pow(10.0f, db / 20.0f);
+            return 0;
+        }
+        case VIPER_PARAM_ENABLE:
+            SetEnabledLocked(bridge, value.bool_value || value.int_value != 0);
+            return 0;
+        default:
+            return bridge->viper.DispatchParamValue(param, value) ? 0 : -EINVAL;
+    }
 }
 
 int32_t viper_bridge_get_param(ViperBridge *bridge, int32_t param, void *out, size_t out_capacity) {

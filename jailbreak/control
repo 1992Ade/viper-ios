@@ -1,0 +1,11 @@
+Package: com.1992ade.viperplayer.system
+Name: ViPER Player System
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: System-wide ViPER4Android DSP for ViPER Player. Processes the whole system mix inside mediaserverd, before the volume. Settings are made in the ViPER Player app (ViPER tab, globe button).
+Depends: firmware (>= 15.0), ellekit | mobilesubstrate
+Maintainer: 1992Ade
+Author: 1992Ade
+Section: Tweaks
+Homepage: https://github.com/1992Ade/viper-ios
+Icon: https://raw.githubusercontent.com/1992Ade/viper-ios/main/Resources/Icon/AppIcon.appiconset/AppIcon120.png

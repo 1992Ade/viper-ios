@@ -27,10 +27,6 @@ struct MainScreen: View {
             }
             .background(VColor.surface.ignoresSafeArea())
 
-            masterFab(state.masterEnable)
-                .padding(.trailing, 16)
-                .padding(.bottom, 16)
-
             DialogLayer(host: dialogs)
         }
         .environmentObject(dialogs)
@@ -82,8 +78,11 @@ struct MainScreen: View {
                     }
                 }
             }
+            masterButton(state.masterEnable)
             barButton("hifispeaker.2") { present { DeviceDialog(viewModel: viewModel, onDismiss: $0) } }
-            barButton("info.circle") { present { DriverStatusDialog(viewModel: viewModel, onDismiss: $0) } }
+            barButton(viewModel.systemMode ? "globe.europe.africa.fill" : "globe.europe.africa") {
+                present { SystemModeDialog(viewModel: viewModel, onDismiss: $0) }
+            }
             barButton("music.note.list") {
                 present { close in
                     PresetDialog(
@@ -131,19 +130,17 @@ struct MainScreen: View {
         id = dialogs.present { build(close) }
     }
 
-    // MARK: FAB
+    // MARK: Master switch
+    // The Android FAB sat under VLC's mini player, so it lives in the bar.
 
-    private func masterFab(_ masterOn: Bool) -> some View {
+    private func masterButton(_ masterOn: Bool) -> some View {
         Button { viewModel.setMasterEnabled(!masterOn) } label: {
             Image(systemName: "power")
-                .font(.system(size: 22, weight: .medium))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundColor(masterOn ? VColor.masterOnOnContainer : VColor.onErrorContainer)
-                .frame(width: 56, height: 56)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(masterOn ? VColor.masterOnContainer : VColor.errorContainer)
-                )
-                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(masterOn ? VColor.masterOnContainer : VColor.errorContainer))
+                .frame(width: 44, height: 44)
         }
         .accessibilityLabel(L("master_enable"))
     }

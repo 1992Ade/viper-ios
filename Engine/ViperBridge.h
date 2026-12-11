@@ -29,6 +29,16 @@ enum {
     VIPER_GET_ARCHITECTURE = 8,
 };
 
+// Bridge-private SET params (outside ViPERDSP's id space). They travel
+// through viper_bridge_set_param like any other command, so a recorded
+// command stream (system-wide mode) carries them too.
+enum {
+    // ParamValue float: input gain in dB applied before ViPER (headroom).
+    VIPER_PARAM_PREGAIN_DB = 0x56500001,
+    // ParamValue bool/int: same as viper_bridge_set_enabled.
+    VIPER_PARAM_ENABLE = 0x56500002,
+};
+
 // Process-wide instance used by the app and the audio tap.
 ViperBridge *viper_bridge_shared(void);
 

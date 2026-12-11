@@ -1,0 +1,362 @@
+// Port of service/ViperService.kt + the transport of viper/ViperTransport.kt
+// (ViPER4Android).
+//
+// Android drives the driver through AudioEffect sessions; here the driver is
+// the in-process ViPERDSP fed by ViperAudioTap, so "sessions", global mode,
+// excluded apps and the foreground notification have no equivalent. Device
+// profiles, full-state pushes and the DDC / convolver side channels are kept.
+
+import Combine
+import Foundation
+
+enum BulkKind {
+    case convolver
+    case ddc
+}
+
+struct DriverStatus: Equatable {
+    let enabled: Bool
+    let sampleRate: Int
+    let processedFrames: Int64
+    let kernelId: Int
+    let versionCode: Int
+    let versionName: String
+    let arch: String
+}
+
+final class ViperService {
+    static let shared = ViperService()
+
+    private let repository = ViperRepository.shared
+    private let bridge = viper_bridge_shared()
+    private var audioOutputDetector: AudioOutputDetector?
+    private var stateProvider: (() -> EffectState)?
+    private var lastUiState: EffectState?
+    private var bootMasterEnabled = false
+    private var currentServiceDeviceId = ""
+    private var bulkKeys = [BulkKind: String]()
+    private var cancellables = Set<AnyCancellable>()
+
+    private struct DecodedKernel {
+        let samples: [Float]
+        let totalFloats: Int
+        let channelCount: Int
+        let crc: Int32
+    }
+
+    private var decodedKernelCache = [String: DecodedKernel]()
+    private var decodedKernelOrder = [String]()
+
+    static var kernelDirectory: URL { ViperService.dataDirectory("Kernel") }
+    static var ddcDirectory: URL { ViperService.dataDirectory("DDC") }
+
+    private static func dataDirectory(_ name: String) -> URL {
+        let fm = FileManager.default
+        let base = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                appropriateFor: nil, create: true)) ?? fm.temporaryDirectory
+        let dir = base.appendingPathComponent("ViPER/\(name)", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private var masterEnabled: Bool {
+        stateProvider?().masterEnable ?? lastUiState?.masterEnable ?? bootMasterEnabled
+    }
+
+    private init() {}
+
+    /// onCreate + ACTION_START
+    func start() {
+        guard audioOutputDetector == nil else { return }
+        FileLogger.i("Service", "Service created")
+        bootMasterEnabled = repository.getBooleanPreference(ViperRepository.prefMasterEnable)
+        startAudioOutputMonitor()
+    }
+
+    func setStateProvider(_ provider: @escaping () -> EffectState) {
+        stateProvider = provider
+    }
+
+    // MARK: Transport
+
+    func setParam(_ param: Int, _ value: ParamValue) {
+        let payload = ViperParamPayload.encode(value)
+        let rc = payload.withUnsafeBufferPointer {
+            viper_bridge_set_param(bridge, Int32(param), $0.baseAddress, $0.count)
+        }
+        if rc != 0 { FileLogger.w("Transport", "set param \(param) failed: \(rc)") }
+    }
+
+    private func pushFullState(_ state: EffectState, forceBulk: Bool = false) {
+        setParam(ViperParams.paramSetFullParams, .bytes(ViperParamsSerializer.toByteArray(state)))
+        let hasDdc = state.ddc.enable && !state.ddc.device.isEmpty
+        let hasKernel = state.convolver.enable && !state.convolver.kernelFile.isEmpty
+        if hasDdc { applyDdcDevice(state.ddc.device, force: forceBulk) }
+        if hasKernel { applyConvolverKernel(state.convolver.kernelFile, force: forceBulk) }
+    }
+
+    private func shouldStream(_ kind: BulkKind, _ key: String, _ force: Bool) -> Bool {
+        force || bulkKeys[kind] != key
+    }
+
+    private func markStreamed(_ kind: BulkKind, _ key: String) {
+        bulkKeys[kind] = key
+    }
+
+    // MARK: State
+
+    private func applyState(_ state: EffectState, _ masterOn: Bool) {
+        if !masterOn {
+            viper_bridge_set_enabled(bridge, false)
+            return
+        }
+        let wasEnabled = viper_bridge_is_enabled(bridge)
+        viper_bridge_set_enabled(bridge, true)
+        pushFullState(state, forceBulk: !wasEnabled)
+    }
+
+    private func startAudioOutputMonitor() {
+        let detector = AudioOutputDetector()
+        audioOutputDetector = detector
+        detector.$activeDevice
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] device in
+                guard let self = self, device.id != self.currentServiceDeviceId else { return }
+                FileLogger.i(
+                    "Service",
+                    "Device changed: \(self.currentServiceDeviceId) -> \(device.id) (\(device.name))"
+                )
+                self.currentServiceDeviceId = device.id
+                self.lastUiState = nil
+                self.reapplyForDevice(device)
+            }
+            .store(in: &cancellables)
+    }
+
+    var activeDevice: AnyPublisher<AudioDevice, Never> {
+        guard let d = audioOutputDetector else { return Just(.defaultSpeaker).eraseToAnyPublisher() }
+        return d.$activeDevice.eraseToAnyPublisher()
+    }
+
+    var currentDevice: AudioDevice { audioOutputDetector?.activeDevice ?? .defaultSpeaker }
+
+    private func reapplyForDevice(_ device: AudioDevice) {
+        let state: EffectState
+        if let saved = repository.getDeviceSettings(device.id) {
+            FileLogger.i("Service", "Loading device settings from DB for \(device.id)")
+            let baseState = loadEffectStateFromPrefs(repository)
+            state = deserializeEffectPrefs(parseJsonObject(saved.settingsJson), baseState)
+            repository.updateDeviceLastConnected(device.id)
+        } else {
+            FileLogger.i("Service", "No DB entry for \(device.id), using DataStore defaults")
+            let s = loadEffectStateFromPrefs(repository)
+            repository.saveDeviceSettings(DeviceSettings(
+                deviceId: device.id,
+                deviceName: device.name,
+                isHeadphone: device.isHeadphone,
+                settingsJson: jsonString(serializeEffectPrefs(s))
+            ))
+            state = s
+        }
+        lastUiState = state
+        applyState(state, masterEnabled)
+    }
+
+    private func currentDeviceState() -> EffectState {
+        if let state = stateProvider?(), state.activeDeviceId == currentServiceDeviceId { return state }
+        if let s = lastUiState { return s }
+        let device = currentDevice
+        let baseState = loadEffectStateFromPrefs(repository)
+        guard let saved = repository.getDeviceSettings(device.id) else { return baseState }
+        return deserializeEffectPrefs(parseJsonObject(saved.settingsJson), baseState)
+    }
+
+    /// ACTION_TOGGLE_MASTER
+    func toggleMaster(_ enabled: Bool) {
+        bootMasterEnabled = enabled
+        let state = currentDeviceState()
+        stateProvider = nil
+        lastUiState = state
+        applyState(state, enabled)
+    }
+
+    func dispatchFullState(_ state: EffectState) {
+        lastUiState = state
+        applyState(state, masterEnabled)
+    }
+
+    // MARK: DDC / Convolver
+
+    func parseVdc(_ file: URL) -> ([[Float]], [[Float]])? {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+            FileLogger.e("Service", "Failed to parse DDC: \(file.lastPathComponent)")
+            return nil
+        }
+        var coeffs44100: [Float]?
+        var coeffs48000: [Float]?
+        func parse(_ s: Substring) -> [Float]? {
+            var out = [Float]()
+            for part in s.split(separator: ",") {
+                guard let v = Float(part.trimmingCharacters(in: .whitespaces)) else { return nil }
+                out.append(v)
+            }
+            return out
+        }
+        for line in text.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("SR_44100:") {
+                coeffs44100 = parse(trimmed.dropFirst("SR_44100:".count))
+            } else if trimmed.hasPrefix("SR_48000:") {
+                coeffs48000 = parse(trimmed.dropFirst("SR_48000:".count))
+            }
+        }
+        guard let a = coeffs44100, let b = coeffs48000, !a.isEmpty, a.count == b.count, a.count % 5 == 0 else {
+            FileLogger.w(
+                "Service",
+                "DDC coefficient parse failure: \(file.lastPathComponent) 44100=\(coeffs44100?.count ?? -1) 48000=\(coeffs48000?.count ?? -1)"
+            )
+            return nil
+        }
+        let chunk: ([Float]) -> [[Float]] = { arr in
+            stride(from: 0, to: arr.count, by: 5).map { Array(arr[$0..<$0 + 5]) }
+        }
+        return (chunk(a), chunk(b))
+    }
+
+    func applyConvolverKernel(_ fileName: String, force: Bool = false) {
+        guard shouldStream(.convolver, fileName, force) else { return }
+        if fileName.isEmpty {
+            setParam(ViperParams.paramConvolverPrepareBuffer, .ints([0, 0, 1]))
+            return
+        }
+        let src = Self.kernelDirectory.appendingPathComponent(fileName)
+        guard FileManager.default.fileExists(atPath: src.path) else {
+            FileLogger.w("Service", "Kernel file missing: \(fileName)")
+            return
+        }
+        do {
+            let decoded: DecodedKernel
+            if let cached = decodedKernelCache[src.path] {
+                decoded = cached
+                decodedKernelOrder.removeAll { $0 == src.path }
+                decodedKernelOrder.append(src.path)
+            } else {
+                let d = try WavDecoder.decode(Data(contentsOf: src))
+                FileLogger.i("Service", "Kernel decoded: \(fileName) samples=\(d.samples.count) ch=\(d.channels)")
+                var raw = [UInt8]()
+                raw.reserveCapacity(d.samples.count * 4)
+                for f in d.samples { raw.appendLE(f.bitPattern) }
+                let crc = crc32(raw)
+                decoded = DecodedKernel(samples: d.samples, totalFloats: d.samples.count,
+                                        channelCount: d.channels, crc: Int32(bitPattern: crc))
+                decodedKernelCache[src.path] = decoded
+                decodedKernelOrder.append(src.path)
+                while decodedKernelOrder.count > 3 {
+                    decodedKernelCache.removeValue(forKey: decodedKernelOrder.removeFirst())
+                }
+            }
+            setParam(ViperParams.paramConvolverPrepareBuffer,
+                     .ints([decoded.totalFloats, decoded.channelCount, 0]))
+            let maxFloatsPerChunk = 2046
+            var offset = 0
+            var chunkIndex = 0
+            while offset < decoded.totalFloats {
+                let n = min(decoded.totalFloats - offset, maxFloatsPerChunk)
+                setParam(ViperParams.paramConvolverSetBuffer, .floats(Array(decoded.samples[offset..<offset + n])))
+                offset += n
+                chunkIndex += 1
+            }
+            let kernelId = javaStringHashCode(fileName)
+            setParam(ViperParams.paramConvolverCommitBuffer,
+                     .ints([decoded.totalFloats, Int(decoded.crc), kernelId]))
+            FileLogger.i(
+                "Service",
+                "Kernel streamed: \(fileName) chunks=\(chunkIndex) crc=0x\(String(UInt32(bitPattern: decoded.crc), radix: 16))"
+            )
+            markStreamed(.convolver, fileName)
+        } catch {
+            FileLogger.e("Service", "Failed to stream kernel: \(fileName)", error)
+        }
+    }
+
+    func applyDdcDevice(_ name: String, force: Bool = false) {
+        guard shouldStream(.ddc, name, force) else { return }
+        if name.isEmpty {
+            setParam(ViperParams.paramDdcCoefficients, .floats([]))
+            return
+        }
+        let file = Self.ddcDirectory.appendingPathComponent("\(name).vdc")
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            FileLogger.w("Service", "DDC file missing: \(name)")
+            return
+        }
+        guard let (sec44100, sec48000) = parseVdc(file) else { return }
+        let coeffs = sec44100.flatMap { $0 } + sec48000.flatMap { $0 }
+        setParam(ViperParams.paramDdcCoefficients, .floats(coeffs))
+        markStreamed(.ddc, name)
+    }
+
+    // MARK: Status
+
+    func probeDriverStatus() -> DriverStatus? {
+        func getInt32(_ p: Int32) -> Int32 {
+            var v: Int32 = 0
+            _ = viper_bridge_get_param(bridge, p, &v, MemoryLayout<Int32>.size)
+            return v
+        }
+        var frames: UInt64 = 0
+        _ = viper_bridge_get_param(bridge, Int32(VIPER_GET_PROCESSED_FRAMES), &frames, 8)
+        var sr: UInt32 = 0
+        _ = viper_bridge_get_param(bridge, Int32(VIPER_GET_SAMPLING_RATE), &sr, 4)
+        var kernel: UInt32 = 0
+        _ = viper_bridge_get_param(bridge, Int32(VIPER_GET_CONVOLUTION_KERNEL_ID), &kernel, 4)
+        func getString(_ p: Int32) -> String {
+            var buf = [UInt8](repeating: 0, count: 64)
+            let n = viper_bridge_get_param(bridge, p, &buf, buf.count)
+            return n > 0 ? String(decoding: buf[0..<Int(n)], as: UTF8.self) : ""
+        }
+        return DriverStatus(
+            enabled: getInt32(Int32(VIPER_GET_ENABLED)) != 0,
+            sampleRate: Int(sr),
+            processedFrames: Int64(frames),
+            kernelId: Int(Int32(bitPattern: kernel)),
+            versionCode: Int(getInt32(Int32(VIPER_GET_DRIVER_VERSION_CODE))),
+            versionName: getString(Int32(VIPER_GET_DRIVER_VERSION_NAME)),
+            arch: getString(Int32(VIPER_GET_ARCHITECTURE))
+        )
+    }
+}
+
+// MARK: - Helpers shared with the view model
+
+/// java.util.zip.CRC32
+private let crcTable: [UInt32] = (0..<256).map { i -> UInt32 in
+    var c = UInt32(i)
+    for _ in 0..<8 { c = (c & 1) != 0 ? (0xEDB88320 ^ (c >> 1)) : (c >> 1) }
+    return c
+}
+
+func crc32(_ bytes: [UInt8]) -> UInt32 {
+    var crc: UInt32 = 0xFFFFFFFF
+    for b in bytes { crc = crcTable[Int((crc ^ UInt32(b)) & 0xFF)] ^ (crc >> 8) }
+    return crc ^ 0xFFFFFFFF
+}
+
+/// java.lang.String.hashCode()
+func javaStringHashCode(_ s: String) -> Int {
+    var h: Int32 = 0
+    for unit in s.utf16 { h = h &* 31 &+ Int32(unit) }
+    return Int(h)
+}
+
+func parseJsonObject(_ s: String) -> [String: Any] {
+    guard let data = s.data(using: .utf8),
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+    return obj
+}
+
+func jsonString(_ obj: [String: Any], pretty: Bool = false) -> String {
+    let opts: JSONSerialization.WritingOptions = pretty ? [.prettyPrinted, .sortedKeys] : []
+    guard let data = try? JSONSerialization.data(withJSONObject: obj, options: opts) else { return "{}" }
+    return String(decoding: data, as: UTF8.self)
+}

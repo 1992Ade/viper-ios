@@ -1,0 +1,173 @@
+#!/usr/bin/env ruby
+# ViPER Player — wires the ViPER sources into the vlc-ios submodule.
+#
+# Run from the repository root, after `pod install` in vlc-ios/:
+#   ruby scripts/integrate.rb
+#
+# Uses the xcodeproj gem that ships with CocoaPods. Idempotent: running it
+# twice does not add files twice. Only touches the VLC-iOS target.
+
+require 'fileutils'
+require 'xcodeproj'
+
+ROOT = File.expand_path('..', __dir__)
+VLC = File.join(ROOT, 'vlc-ios')
+PROJECT_PATH = File.join(VLC, 'VLC.xcodeproj')
+TARGET_NAME = 'VLC-iOS'
+DISPLAY_NAME = 'ViPER Player'
+BUNDLE_ID = 'com.1992ade.viperplayer'
+DEPLOYMENT_TARGET = '15.0'
+
+# Forced includes: ViPERDSP relies on transitive standard headers.
+DSP_CXX_FLAGS = '-std=c++17 -O3 -include cstdint -include cstring -include cstddef -include cmath -include cstdlib'
+DSP_C_FLAGS = '-O3'
+
+project = Xcodeproj::Project.open(PROJECT_PATH)
+target = project.targets.find { |t| t.name == TARGET_NAME } or abort("target #{TARGET_NAME} not found")
+
+viper_group = project.main_group['ViPER'] || project.main_group.new_group('ViPER')
+
+def group_for(parent, rel_dir)
+  rel_dir.split('/').reject(&:empty?).reduce(parent) { |g, name| g[name] || g.new_group(name) }
+end
+
+def add_source(project, target, group, abs_path, flags = nil)
+  ref = group.files.find { |f| f.real_path.to_s == abs_path } || group.new_reference(abs_path)
+  ref.source_tree = '<absolute>' if ref.source_tree != '<absolute>'
+  unless abs_path.end_with?('.h')
+    build_file = target.source_build_phase.files.find { |bf| bf.file_ref == ref } ||
+                 target.source_build_phase.add_file_reference(ref)
+    build_file.settings = { 'COMPILER_FLAGS' => flags } if flags
+  end
+  ref
+end
+
+# --- Native engine: its own static library so VLC's ObjC prefix header and
+#     precompiled headers never apply to the plain C / C++ sources.
+engine = project.targets.find { |t| t.name == 'ViperEngine' } ||
+         project.new_target(:static_library, 'ViperEngine', :ios, DEPLOYMENT_TARGET)
+engine.build_configurations.each do |config|
+  s = config.build_settings
+  s['HEADER_SEARCH_PATHS'] = ['$(inherited)', "#{ROOT}/Engine", "#{ROOT}/ViPERDSP", "#{ROOT}/ViPERDSP/include"]
+  s['IPHONEOS_DEPLOYMENT_TARGET'] = DEPLOYMENT_TARGET
+  s['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+  s['CLANG_CXX_LIBRARY'] = 'libc++'
+  s['CLANG_ENABLE_OBJC_ARC'] = 'YES'
+  s['GCC_PRECOMPILE_PREFIX_HEADER'] = 'NO'
+  s['GCC_PREFIX_HEADER'] = ''
+  s['SKIP_INSTALL'] = 'YES'
+  s['SDKROOT'] = 'iphoneos'
+  s['SUPPORTED_PLATFORMS'] = 'iphoneos iphonesimulator'
+  s['TARGETED_DEVICE_FAMILY'] = '1,2'
+  s['GCC_OPTIMIZATION_LEVEL'] = '3' if config.name != 'Debug'
+  s['CODE_SIGNING_ALLOWED'] = 'NO'
+end
+
+engine_group = group_for(viper_group, 'Engine')
+Dir[File.join(ROOT, 'Engine', '*.{h,c,m,cpp}')].sort.each do |path|
+  flags = path.end_with?('.cpp') ? DSP_CXX_FLAGS : nil
+  add_source(project, engine, engine_group, path, flags)
+end
+
+# --- ViPERDSP: same source list as its CMakeLists.txt
+cmake = File.read(File.join(ROOT, 'ViPERDSP', 'CMakeLists.txt'))
+list = cmake[/set\(VIPERDSP_SOURCES(.*?)\)/m, 1] or abort('VIPERDSP_SOURCES not found')
+dsp_group = group_for(viper_group, 'ViPERDSP')
+list.lines.map { |l| l.sub(/#.*/, '').strip }.reject(&:empty?)
+    .flat_map(&:split).select { |t| t.end_with?('.c', '.cpp') }.each do |rel|
+  path = File.join(ROOT, 'ViPERDSP', rel)
+  abort("missing DSP source #{path}") unless File.exist?(path)
+  add_source(project, engine, dsp_group, path, rel.end_with?('.c') ? DSP_C_FLAGS : DSP_CXX_FLAGS)
+end
+
+target.add_dependency(engine) unless target.dependencies.any? { |d| d.target == engine }
+engine.build_configurations.each { |c| c.build_settings['PRODUCT_NAME'] = 'ViperEngine' }
+# Linked with -lViperEngine below: the product file reference created by
+# xcodeproj ends up as an empty "-l" in Xcode 16's link line.
+target.frameworks_build_phase.files.select { |f| f.file_ref == engine.product_reference }.each(&:remove_from_project)
+
+# --- Swift app (ported ViPER4Android UI + logic)
+Dir[File.join(ROOT, 'App', '**', '*.swift')].sort.each do |path|
+  rel_dir = File.dirname(path).sub(File.join(ROOT, 'App'), '')
+  add_source(project, target, group_for(viper_group, "App/#{rel_dir}"), path)
+end
+
+# --- Localized Viper.strings (variant group)
+variant = viper_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == 'Viper.strings' }
+unless variant
+  variant = project.new(Xcodeproj::Project::Object::PBXVariantGroup)
+  variant.name = 'Viper.strings'
+  viper_group << variant
+  Dir[File.join(ROOT, 'Resources', 'Localization', '*.lproj', 'Viper.strings')].sort.each do |path|
+    ref = variant.new_reference(path)
+    ref.source_tree = '<absolute>'
+    ref.name = File.basename(File.dirname(path), '.lproj')
+    ref.last_known_file_type = 'text.plist.strings'
+  end
+  target.resources_build_phase.add_file_reference(variant)
+end
+variant.children.each do |ref|
+  lang = File.basename(File.dirname(ref.real_path.to_s), '.lproj')
+  project.root_object.known_regions |= [lang]
+end
+
+# --- Build settings
+target.build_configurations.each do |config|
+  s = config.build_settings
+  s['HEADER_SEARCH_PATHS'] = Array(s['HEADER_SEARCH_PATHS'] || '$(inherited)') |
+                             ["#{ROOT}/Engine", "#{ROOT}/ViPERDSP", "#{ROOT}/ViPERDSP/include"]
+  s['IPHONEOS_DEPLOYMENT_TARGET'] = DEPLOYMENT_TARGET
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = BUNDLE_ID
+  s['CODE_SIGN_ENTITLEMENTS'] = ''
+  s['DEVELOPMENT_TEAM'] = ''
+  s['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+  s['CLANG_CXX_LIBRARY'] = 'libc++'
+  # Xcode 16 + CocoaPods modular headers: the precompiled bridging header
+  # trips over duplicate module maps (AppAuth). Parse it per compile instead.
+  s['SWIFT_PRECOMPILE_BRIDGING_HEADER'] = 'NO'
+  # Classic binds keep the AudioUnitSetProperty rebinding (fishhook) reliable.
+  ['OTHER_LDFLAGS', 'OTHER_LDFLAGS[sdk=iphoneos*]'].each do |key|
+    flags = Array(s[key] || '$(inherited)')
+    s[key] = flags | ['-Wl,-no_fixup_chains', '-lc++', '-ObjC', '-lViperEngine']
+  end
+end
+project.save
+
+# --- Bridging header: expose the C bridge and the tap to Swift
+bridging = File.join(VLC, 'Sources', 'Headers', 'VLC-iOS-Bridging-Header.h')
+text = File.read(bridging)
+unless text.include?('ViperBridge.h')
+  File.write(bridging, text + "\n// ViPER Player\n#import \"ViperBridge.h\"\n#import \"ViperAudioTap.h\"\n")
+end
+
+# --- Prefix header: VLC's PCH imports ObjC frameworks unguarded, which breaks
+#     the plain C / C++ files (ViPERDSP, bridge, fishhook). Guard it.
+pch = File.join(VLC, 'Sources', 'Headers', 'VLC-iOS-Prefix-Header.pch')
+text = File.read(pch)
+unless text.include?('ViPER Player guard')
+  text = text.sub("#import <Availability.h>\n", "#import <Availability.h>\n\n#ifdef __OBJC__ // ViPER Player guard\n")
+  File.write(pch, text + "\n#endif // ViPER Player guard\n")
+end
+
+# --- ViPER tab, right after Audio
+coordinator = File.join(VLC, 'Sources', 'App', 'iOS', 'TabBarCoordinator.swift')
+text = File.read(coordinator)
+unless text.include?('ViperTabViewController()')
+  anchor = 'AudioViewController(mediaLibraryService: mediaLibraryService),'
+  abort('tab anchor not found') unless text.include?(anchor)
+  File.write(coordinator, text.sub(anchor, "#{anchor}\n            ViperTabViewController(),"))
+end
+
+# --- App name
+plist = File.join(VLC, 'Resources', 'iOS', 'Info.plist')
+system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleDisplayName #{DISPLAY_NAME}", plist) or abort('PlistBuddy failed')
+system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleName #{DISPLAY_NAME}", plist) or abort('PlistBuddy failed')
+
+# --- Icons: app icon + tab bar image
+assets = File.join(VLC, 'Resources', 'iOS', 'Images.xcassets')
+FileUtils.rm_rf(File.join(assets, 'AppIcon.appiconset'))
+FileUtils.cp_r(File.join(ROOT, 'Resources', 'Icon', 'AppIcon.appiconset'), assets)
+FileUtils.rm_rf(File.join(assets, 'ViperTab.imageset'))
+FileUtils.cp_r(File.join(ROOT, 'Resources', 'Icon', 'ViperTab.imageset'), assets)
+
+puts 'ViPER integrated into VLC-iOS'

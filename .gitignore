@@ -1,0 +1,6 @@
+build/
+build-test*/
+Payload/
+*.ipa
+build.log
+.DS_Store

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Converted from ViPER4Android res/drawable/ic_launcher_background.xml + ic_launcher_foreground.xml (GPL-3.0). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+  <defs>
+    <radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="54" cy="56.16" r="54">
+      <stop offset="0" stop-color="#1E1B4B"/>
+      <stop offset="1" stop-color="#0A0814"/>
+    </radialGradient>
+    <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="20" y1="8" x2="20" y2="44">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.5" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+  <path d="M0,0h108v108h-108z" fill="url(#bg)"/>
+  <g transform="translate(30,24) scale(1.1)">
+    <path d="M35.56,8l-8.15,19.72l-8.12,-19.71l-0.02,-0.02l-11.27,0l16.09,35.98l15.91,-35.97l-4.44,0z" fill="url(#fg)"/>
+  </g>
+</svg>

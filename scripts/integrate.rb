@@ -171,6 +171,8 @@ end
 plist = File.join(VLC, 'Resources', 'iOS', 'Info.plist')
 system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleDisplayName #{DISPLAY_NAME}", plist) or abort('PlistBuddy failed')
 system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleName #{DISPLAY_NAME}", plist) or abort('PlistBuddy failed')
+version = File.read(File.join(ROOT, 'VERSION')).strip
+system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleShortVersionString #{version}", plist) or abort('PlistBuddy failed')
 
 # --- Icons: app icon + tab bar image
 assets = File.join(VLC, 'Resources', 'iOS', 'Images.xcassets')
@@ -212,6 +214,47 @@ if text.include?('UIColor(0xFF8800)')
              .gsub('orangeDarkAccent: UIColor(0xD57200)', 'orangeDarkAccent: UIColor(0x6100ED)')
   File.write(theme, text)
 end
+# Hard-coded orange in ObjC and interface files (mini player progress bar,
+# migration spinner, onboarding text).
+{
+  'Sources/Extensions/UIKit/UIColor+Presets.m' =>
+    [['colorWithRed:1.0f green:(132.0f/255.0f) blue:0.0f', 'colorWithRed:(138.0f/255.0f) green:(92.0f/255.0f) blue:1.0f']],
+  'Sources/Playback/Player/MiniPlayer-iOS/AudioMiniPlayer.xib' =>
+    [['red="1" green="0.53333333329999999" blue="0.0"', 'red="0.5412" green="0.3608" blue="1"']],
+  'Sources/Media Library/VLCMigrationViewController.xib' =>
+    [['red="1" green="0.53333333329999999" blue="0.0"', 'red="0.5412" green="0.3608" blue="1"']],
+}.each do |rel, subs|
+  path = File.join(VLC, rel)
+  text = File.read(path)
+  subs.each { |from, to| text = text.gsub(from, to) }
+  File.write(path, text)
+end
+
+# "Learn more" and the first-launch guide end on a VLC donation page:
+# show ViPER Player's "where to put your files" help instead.
+empty = File.join(VLC, 'Sources', 'Media Library', 'VLCEmptyLibraryView.m')
+text = File.read(empty)
+learn = /- \(IBAction\)learnMore:\(id\)sender\n\{.*?\n\}/m
+abort('learnMore not found') unless text =~ learn
+File.write(empty, text.sub(learn, "- (IBAction)learnMore:(id)sender\n{\n    [ViperFilesHelp presentFrom:self.window.rootViewController];\n}"))
+
+category = File.join(VLC, 'Sources', 'Media Library', 'MediaCategories', 'MediaCategoryViewController.swift')
+text = File.read(category)
+guide = /let firstStepController = VLCFirstStepsViewController\(\)\n.*?self\.present\(navigationController, animated: true\)\n/m
+abort('first-launch guide not found') unless text =~ guide
+File.write(category, text.sub(guide, "ViperFilesHelp.present(from: self)\n"))
+
+# No VLC donation requests: monthly nag screen and the Settings row.
+nag = /\} else \{\n\s*if userDefaults\.bool\(forKey: kVLCHasActiveSubscription\).*?self\.present\(donationNC, animated: true\)\n\s*\}\n(\s*)\}/m
+text = File.read(category)
+abort('donation nag not found') unless text =~ nag
+File.write(category, text.sub(nag) { "}" })
+settings = File.join(VLC, 'Sources', 'Settings', 'Controller', 'SettingsController.swift')
+text = File.read(settings)
+donate_rows = "case .donation:\n            return DonationOptions.allCases.count"
+abort('settings donation section not found') unless text.include?(donate_rows)
+File.write(settings, text.sub(donate_rows, "case .donation:\n            return 0"))
+
 violet = 'PresentationTheme.current.colors.orangeUI'
 {
   'Sources/Network/Favorite/FavoriteHeaderContentView.swift' => [['UIColor.orange', violet]],

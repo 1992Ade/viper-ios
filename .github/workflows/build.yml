@@ -120,25 +120,36 @@ jobs:
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           mkdir -p Payload
           cp -R "$APP" "Payload/ViPER Player.app"
-          zip -qry ViPER-Player.ipa Payload
+          V=$(cat VERSION)
+          grep -qx "Version: $V" jailbreak/control || { echo "jailbreak/control version != VERSION"; exit 1; }
+          zip -qry "ViPER-Player-v$V.ipa" Payload
+          cp "ViPER-Player-v$V.ipa" "ViPER-Player-v$V.tipa"
           ls "Payload/ViPER Player.app" | grep -E "\.deb$|^(en|fr|ja)\.lproj$"
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "Payload/ViPER Player.app/Info.plist"
-          ls -la ViPER-Player.ipa
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/ViPER Player.app/Info.plist"
+          cp debs/*_iphoneos-arm64e.deb "ViPER-Player-System-v$V-roothide.deb"
+          cp debs/*_iphoneos-arm64.deb "ViPER-Player-System-v$V-rootless.deb"
+          ls -la ViPER-Player-*
 
       - uses: actions/upload-artifact@v4
         with:
           name: ViPER-Player
-          path: ViPER-Player.ipa
+          path: |
+            ViPER-Player-v*.ipa
+            ViPER-Player-v*.tipa
+            ViPER-Player-System-v*.deb
 
-      - name: Rolling release
+      - name: Release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git tag -f latest
-          git push -f origin latest
-          gh release delete latest --yes || true
-          gh release create latest ViPER-Player.ipa debs/*.deb \
-            --title "ViPER Player (latest)" \
-            --notes "Build of ${GITHUB_SHA::7}. Sideload the .ipa (AltStore, Sideloadly, TrollStore). Jailbreak (optional, experimental): install the roothide or rootless .deb for system-wide processing." \
-            --prerelease
+          V=$(cat VERSION)
+          FILES="ViPER-Player-v$V.ipa ViPER-Player-v$V.tipa ViPER-Player-System-v$V-roothide.deb ViPER-Player-System-v$V-rootless.deb"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" $FILES --clobber
+          else
+            gh release create "v$V" $FILES --target "$GITHUB_SHA" \
+              --title "ViPER Player v$V" \
+              --notes "ViPER Player v$V. Sideload the .ipa (AltStore, Sideloadly) or install the .tipa with TrollStore. Jailbreak (optional, experimental): enable system-wide processing from the app (ViPER tab, system-audio button), or install the roothide/rootless .deb from here."
+          fi

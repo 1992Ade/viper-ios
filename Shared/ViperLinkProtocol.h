@@ -48,6 +48,15 @@ enum {
 // Tweak-only record (ignored by ViperBridge): ParamValue int, which audio
 // units the mediaserverd hook processes.
 #define VIPER_LINK_TARGET_MODE 0x56500010
+// Tweak-only record: ParamValue bytes = name of the kernel command file
+// (k_<hex>.cmd) this device's settings use, empty when none.
+#define VIPER_LINK_KERNEL 0x56500011
+
+// Per-device command files written by the app: d_<hex of device id>.cmd,
+// d_.cmd for devices it has never seen. Device ids follow
+// App/Audio/AudioOutputDetector.swift (the relay recomputes them).
+#define VIPER_DEVICE_FILE_PREFIX "d_"
+
 enum {
     VIPER_TARGET_AUTO = 0,    // mixer units, bus 0
     VIPER_TARGET_OUTPUT = 1,  // output units, bus 0

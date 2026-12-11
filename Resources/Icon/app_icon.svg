@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ViPER Player app icon: ViPER4Android "V" glyph (GPL-3.0) on white. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+  <svg x="192" y="192" width="640" height="640" viewBox="4 6 40 40">
+    <defs>
+      <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="20" y1="8" x2="20" y2="44">
+        <stop offset="0" stop-color="#A78BFA"/>
+        <stop offset="0.5" stop-color="#6366F1"/>
+        <stop offset="1" stop-color="#2DD4BF"/>
+      </linearGradient>
+    </defs>
+    <path d="M35.56,8l-8.15,19.72l-8.12,-19.71l-0.02,-0.02l-11.27,0l16.09,35.98l15.91,-35.97l-4.44,0z" fill="url(#fg)"/>
+  </svg>
+</svg>

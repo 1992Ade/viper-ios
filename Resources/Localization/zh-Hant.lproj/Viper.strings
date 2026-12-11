@@ -327,3 +327,5 @@
 "system_install_roothide" = "為 roothide 安裝（Dopamine roothide）";
 "system_install_rootless" = "為 rootless 安裝（Dopamine、palera1n）";
 "system_install_missing" = "此版本未包含外掛安裝包：請從 GitHub 釋出頁下載。";
+"files_help_title" = "新增檔案";
+"files_help_message" = "將音樂和影片放入 ViPER Player 資料夾：\n\n• Mac：訪達 → 你的 iPhone → 檔案 → ViPER Player\n• Windows：iTunes → 你的 iPhone → 檔案共享 → ViPER Player\n• iPhone：“檔案”App → 我的 iPhone → ViPER Player\n\n隨後它們會出現在媒體庫中。";

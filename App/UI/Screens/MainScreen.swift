@@ -80,7 +80,8 @@ struct MainScreen: View {
             }
             masterButton(state.masterEnable)
             barButton("hifispeaker.2") { present { DeviceDialog(viewModel: viewModel, onDismiss: $0) } }
-            barButton(viewModel.systemMode ? "globe.europe.africa.fill" : "globe.europe.africa") {
+            barButton("iphone.radiowaves.left.and.right",
+                      tint: viewModel.systemMode ? VColor.primary : VColor.onPrimaryContainer) {
                 present { SystemModeDialog(viewModel: viewModel, onDismiss: $0) }
             }
             barButton("music.note.list") {
@@ -114,11 +115,12 @@ struct MainScreen: View {
         .background(VColor.primaryContainer.ignoresSafeArea(edges: .top))
     }
 
-    private func barButton(_ icon: String, action: @escaping () -> Void) -> some View {
+    private func barButton(_ icon: String, tint: Color = VColor.onPrimaryContainer,
+                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 19))
-                .foregroundColor(VColor.onPrimaryContainer)
+                .foregroundColor(tint)
                 .frame(width: 44, height: 44)
         }
     }

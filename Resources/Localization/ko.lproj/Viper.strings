@@ -283,3 +283,5 @@
 "system_install_roothide" = "roothide용 설치 (Dopamine roothide)";
 "system_install_rootless" = "rootless용 설치 (Dopamine, palera1n)";
 "system_install_missing" = "이 빌드에는 트윅 패키지가 포함되어 있지 않습니다. GitHub 릴리스에서 내려받으세요.";
+"files_help_title" = "파일 추가";
+"files_help_message" = "음악과 동영상을 ViPER Player 폴더에 넣으세요:\n\n• Mac: Finder → 내 iPhone → 파일 → ViPER Player\n• Windows: iTunes → 내 iPhone → 파일 공유 → ViPER Player\n• iPhone: 파일 앱 → 나의 iPhone → ViPER Player\n\n그러면 보관함에 나타납니다.";

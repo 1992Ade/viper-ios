@@ -12,6 +12,7 @@
 
 #import <Foundation/Foundation.h>
 #import <AudioToolbox/AudioToolbox.h>
+#import <AVFoundation/AVFoundation.h>
 #include <dispatch/dispatch.h>
 #include <notify.h>
 #include <substrate.h>
@@ -119,7 +120,7 @@ OSStatus (*orig_AudioComponentInstanceDispose)(AudioComponentInstance);
 
 void Replay(ViperBridge *b, const std::vector<Command> &cmds) {
     for (const auto &c : cmds) {
-        if (c.param == VIPER_LINK_TARGET_MODE) continue;
+        if (c.param == VIPER_LINK_TARGET_MODE || c.param == VIPER_LINK_KERNEL) continue;
         viper_bridge_set_param(b, c.param, c.payload.data(), c.payload.size());
     }
 }
@@ -414,16 +415,68 @@ static void CopyReplacing(NSString *from, NSString *to) {
     rename(tmp.fileSystemRepresentation, to.fileSystemRepresentation);
 }
 
+// Same device ids as App/Audio/AudioOutputDetector.swift, so the relay can
+// follow headphone/speaker/Bluetooth changes while the app is closed.
+static NSString *CurrentDeviceId(void) {
+    NSArray<AVAudioSessionPortDescription *> *outputs = [AVAudioSession sharedInstance].currentRoute.outputs;
+    for (AVAudioSessionPortDescription *o in outputs) {
+        if ([o.portType isEqualToString:AVAudioSessionPortCarAudio]) return @"carplay";
+    }
+    NSArray *bt = @[ AVAudioSessionPortBluetoothA2DP, AVAudioSessionPortBluetoothHFP, AVAudioSessionPortBluetoothLE ];
+    for (AVAudioSessionPortDescription *o in outputs) {
+        NSString *t = o.portType;
+        if ([bt containsObject:t]) return o.UID.length ? o.UID : [@"bt_" stringByAppendingString:o.portName ?: @""];
+        if ([t isEqualToString:AVAudioSessionPortUSBAudio])
+            return o.UID.length ? o.UID : [@"usb_" stringByAppendingString:o.portName ?: @""];
+        if ([t isEqualToString:AVAudioSessionPortHeadphones]) return @"wired_headphone";
+    }
+    return @"speaker";
+}
+
+static NSString *HexName(NSString *s) {
+    NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
+    const uint8_t *b = static_cast<const uint8_t *>(d.bytes);
+    NSMutableString *out = [NSMutableString stringWithCapacity:d.length * 2];
+    for (NSUInteger i = 0; i < d.length; i++) [out appendFormat:@"%02x", b[i]];
+    return out;
+}
+
+static NSString *gLastDevice;
+static NSString *gLastKernel;
+
 static void RelayToMediaserverd(void) {
     NSString *src = AppLinkDir();
     if (!src) {
         VLOG(@"ViPER Player container not found");
         return;
     }
-    NSString *dst = LinkDir();
-    for (NSString *f in @[ @VIPER_KERNEL_FILE, @VIPER_STATE_FILE ]) {
-        CopyReplacing([src stringByAppendingPathComponent:f], [dst stringByAppendingPathComponent:f]);
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *device = CurrentDeviceId();
+    NSString *file = [src stringByAppendingPathComponent:
+                              [NSString stringWithFormat:@VIPER_DEVICE_FILE_PREFIX "%@.cmd", HexName(device)]];
+    if (![fm fileExistsAtPath:file]) file = [src stringByAppendingPathComponent:@VIPER_DEVICE_FILE_PREFIX ".cmd"];
+    NSData *data = [NSData dataWithContentsOfFile:file];
+    uint32_t gen = 0;
+    std::vector<Command> cmds;
+    if (!data || !ParseCommands(data, &gen, &cmds)) {
+        VLOG(@"no settings for device %@", device);
+        return;
     }
+    NSString *kernel = @"";
+    for (const auto &c : cmds) {
+        if (c.param == VIPER_LINK_KERNEL && c.payload.size() > 12) {
+            kernel = [[NSString alloc] initWithBytes:c.payload.data() + 12 length:c.payload.size() - 12
+                                            encoding:NSUTF8StringEncoding] ?: @"";
+        }
+    }
+    NSString *dst = LinkDir();
+    if (kernel.length && ![kernel isEqualToString:gLastKernel]) {
+        CopyReplacing([src stringByAppendingPathComponent:kernel], [dst stringByAppendingPathComponent:@VIPER_KERNEL_FILE]);
+    }
+    gLastKernel = kernel;
+    CopyReplacing(file, [dst stringByAppendingPathComponent:@VIPER_STATE_FILE]);
+    gLastDevice = device;
+    VLOG(@"relayed settings for %@ (gen %u)", device, gen);
     notify_post(VIPER_NOTE_RELOAD);
 }
 
@@ -440,6 +493,20 @@ static void InitSpringBoard(void) {
     notify_register_dispatch(VIPER_NOTE_APP_CHANGED, &token, q, ^(int) { RelayToMediaserverd(); });
     notify_register_dispatch(VIPER_NOTE_PROBE_READY, &token, q, ^(int) { RelayProbeToApp(); });
     dispatch_async(q, ^{ RelayToMediaserverd(); });
+    [[NSNotificationCenter defaultCenter] addObserverForName:AVAudioSessionRouteChangeNotification object:nil
+                                                       queue:nil usingBlock:^(NSNotification *) {
+        dispatch_async(q, ^{ RelayToMediaserverd(); });
+    }];
+    // Route notifications are not guaranteed outside the active audio app:
+    // also compare the output every 2 s (cheap) and relay on change.
+    static dispatch_source_t poll;
+    poll = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q);
+    dispatch_source_set_timer(poll, DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC, NSEC_PER_SEC / 2);
+    dispatch_source_set_event_handler(poll, ^{
+        NSString *device = CurrentDeviceId();
+        if (![device isEqualToString:gLastDevice]) RelayToMediaserverd();
+    });
+    dispatch_resume(poll);
     VLOG(@"SpringBoard relay ready");
 }
 

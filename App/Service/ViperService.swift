@@ -82,7 +82,6 @@ final class ViperService {
     private var recording: [(Int32, [UInt8])]?
     private var publishWork: DispatchWorkItem?
     private var linkGeneration = UInt32(UInt32(Date().timeIntervalSince1970) & 0xFFFFFF)
-    private var publishedKernelKey: String?
     private let linkQueue = DispatchQueue(label: "viper.link")
 
     static var linkDirectory: URL { ViperService.dataDirectory("System") }
@@ -101,7 +100,6 @@ final class ViperService {
         bulkKeys.removeAll()
         if on {
             viper_bridge_set_enabled(bridge, false)
-            publishedKernelKey = nil
             publishNow()
         } else {
             publishNow() // tells the tweak to stand down
@@ -114,9 +112,17 @@ final class ViperService {
         viper_link_post_changed(true)
     }
 
-    private func schedulePublish() {
+    private var publishAllPending = false
+
+    private func schedulePublish(allDevices: Bool = false) {
         publishWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.publishNow() }
+        publishAllPending = publishAllPending || allDevices
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            let all = self.publishAllPending
+            self.publishAllPending = false
+            self.publishNow(allDevices: all)
+        }
         publishWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
     }
@@ -129,13 +135,12 @@ final class ViperService {
         return out
     }
 
-    private func publishNow() {
-        publishWork?.cancel()
-        publishWork = nil
-        let state = currentDeviceState()
-        let on = systemMode && masterEnabled
+    /// Commands the tweak replays for one device's settings.
+    private func linkCommands(for state: EffectState, on: Bool) -> (cmds: [(Int32, [UInt8])], kernel: String) {
         let saved = bulkKeys
-        let stateCmds = record {
+        defer { bulkKeys = saved }
+        let kernel = on && state.convolver.enable ? state.convolver.kernelFile : ""
+        let cmds = record {
             setParam(Int(VIPER_PARAM_ENABLE), .bool(on))
             guard on else { return }
             // Pre-amp is for the in-app engine only: the tweak processes
@@ -145,28 +150,73 @@ final class ViperService {
                      .int(repository.getIntPreference(ViperRepository.prefSystemTarget, Int(VIPER_TARGET_AUTO))))
             setParam(ViperParams.paramSetFullParams, .bytes(ViperParamsSerializer.toByteArray(state)))
             if state.ddc.enable && !state.ddc.device.isEmpty { applyDdcDevice(state.ddc.device, force: true) }
+            setParam(Int(VIPER_LINK_KERNEL), .bytes(Array(Self.kernelFileName(kernel).utf8)))
         }
-        let kernelKey = on && state.convolver.enable ? state.convolver.kernelFile : ""
-        var kernelCmds: [(Int32, [UInt8])]?
-        if kernelKey != publishedKernelKey {
-            kernelCmds = kernelKey.isEmpty ? [] : record { applyConvolverKernel(kernelKey, force: true) }
-            publishedKernelKey = kernelKey
+        return (cmds, kernel)
+    }
+
+    /// Same naming as the SpringBoard relay (Tweak.mm): hex of the UTF-8 id.
+    static func hexName(_ s: String) -> String { s.utf8.map { String(format: "%02x", $0) }.joined() }
+    static func deviceFileName(_ id: String) -> String { "d_" + hexName(id) + ".cmd" }
+    static func kernelFileName(_ kernel: String) -> String { kernel.isEmpty ? "" : "k_" + hexName(kernel) + ".cmd" }
+
+    /// Writes the command files the tweak uses: one per known output device
+    /// (so it can follow headphone/speaker changes while the app is closed),
+    /// a default for unknown devices, and one per convolver kernel in use.
+    private func publishNow(allDevices: Bool = true) {
+        publishWork?.cancel()
+        publishWork = nil
+        let on = systemMode && masterEnabled
+        let base = loadEffectStateFromPrefs(repository)
+        var files: [(String, [(Int32, [UInt8])])] = []
+        var kernels = Set<String>()
+
+        let current = linkCommands(for: currentDeviceState(), on: on)
+        files.append((Self.deviceFileName(currentDevice.id), current.cmds))
+        kernels.insert(current.kernel)
+        if allDevices {
+            let def = linkCommands(for: base, on: on)
+            files.append((Self.deviceFileName(""), def.cmds))
+            kernels.insert(def.kernel)
+            for dev in repository.getAllDeviceSettings() where dev.deviceId != currentDevice.id {
+                let st = deserializeEffectPrefs(parseJsonObject(dev.settingsJson), base)
+                let c = linkCommands(for: st, on: on)
+                files.append((Self.deviceFileName(dev.deviceId), c.cmds))
+                kernels.insert(c.kernel)
+            }
         }
-        bulkKeys = saved
+        kernels.remove("")
+        let dir = Self.linkDirectory
+        var kernelFiles: [(String, [(Int32, [UInt8])], UInt32)] = []
+        for k in kernels where !FileManager.default.fileExists(atPath: dir.appendingPathComponent(Self.kernelFileName(k)).path) {
+            let saved = bulkKeys
+            let cmds = record { applyConvolverKernel(k, force: true) }
+            bulkKeys = saved
+            kernelFiles.append((Self.kernelFileName(k), cmds, Self.stableGeneration(k)))
+        }
         linkGeneration = (linkGeneration + 1) & 0xFFFFFF
         let gen = linkGeneration
-        let dir = Self.linkDirectory
         linkQueue.async {
             do {
-                if let k = kernelCmds {
-                    try Self.encodeCommands(k, gen).write(to: dir.appendingPathComponent("kernel.cmd"), options: .atomic)
+                for (name, cmds, kgen) in kernelFiles {
+                    try Self.encodeCommands(cmds, kgen).write(to: dir.appendingPathComponent(name), options: .atomic)
                 }
-                try Self.encodeCommands(stateCmds, gen).write(to: dir.appendingPathComponent("state.cmd"), options: .atomic)
+                for (name, cmds) in files {
+                    try Self.encodeCommands(cmds, gen).write(to: dir.appendingPathComponent(name), options: .atomic)
+                }
                 viper_link_post_changed(false)
             } catch {
                 FileLogger.e("Service", "System link write failed", error)
             }
         }
+    }
+
+    /// Kernel files keep a generation derived from their name, so the tweak
+    /// only re-streams a kernel when the selected one changes.
+    private static func stableGeneration(_ s: String) -> UInt32 {
+        var h: UInt32 = 2166136261
+        for b in s.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+        return (h & 0xFFFFFF) | 1
     }
 
     private static func encodeCommands(_ cmds: [(Int32, [UInt8])], _ generation: UInt32) -> Data {
@@ -259,7 +309,7 @@ final class ViperService {
     private func applyState(_ state: EffectState, _ masterOn: Bool) {
         if systemMode {
             viper_bridge_set_enabled(bridge, false)
-            schedulePublish()
+            schedulePublish(allDevices: true)
             return
         }
         if !masterOn {

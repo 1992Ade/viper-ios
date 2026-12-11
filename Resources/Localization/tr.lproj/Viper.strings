@@ -283,3 +283,5 @@
 "system_install_roothide" = "roothide için yükle (Dopamine roothide)";
 "system_install_rootless" = "rootless için yükle (Dopamine, palera1n)";
 "system_install_missing" = "Tweak paketi bu sürümde yok: GitHub sürümünden indirin.";
+"files_help_title" = "Dosyalarınızı ekleyin";
+"files_help_message" = "Müziklerinizi ve videolarınızı ViPER Player klasörüne koyun:\n\n• Mac: Finder → iPhone'unuz → Dosyalar → ViPER Player\n• Windows: iTunes → iPhone'unuz → Dosya Paylaşımı → ViPER Player\n• iPhone: Dosyalar uygulaması → iPhone'umda → ViPER Player\n\nArdından arşivde görünürler.";

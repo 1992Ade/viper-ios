@@ -283,3 +283,5 @@
 "system_install_roothide" = "Installer pour roothide (Dopamine roothide)";
 "system_install_rootless" = "Installer pour rootless (Dopamine, palera1n)";
 "system_install_missing" = "Le paquet du tweak n'est pas inclus dans cette version : téléchargez-le depuis la release GitHub.";
+"files_help_title" = "Ajouter vos fichiers";
+"files_help_message" = "Placez votre musique et vos vidéos dans le dossier ViPER Player :\n\n• Mac : Finder → votre iPhone → Fichiers → ViPER Player\n• Windows : iTunes → votre iPhone → Partage de fichiers → ViPER Player\n• iPhone : app Fichiers → Sur mon iPhone → ViPER Player\n\nIls apparaissent ensuite dans la bibliothèque.";

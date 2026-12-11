@@ -283,3 +283,5 @@
 "system_install_roothide" = "Installeren voor roothide (Dopamine roothide)";
 "system_install_rootless" = "Installeren voor rootless (Dopamine, palera1n)";
 "system_install_missing" = "Het tweakpakket zit niet in deze build: download het via de GitHub-release.";
+"files_help_title" = "Bestanden toevoegen";
+"files_help_message" = "Zet je muziek en video's in de map ViPER Player:\n\n• Mac: Finder → je iPhone → Bestanden → ViPER Player\n• Windows: iTunes → je iPhone → Bestandsdeling → ViPER Player\n• iPhone: Bestanden-app → Op mijn iPhone → ViPER Player\n\nDaarna verschijnen ze in de bibliotheek.";

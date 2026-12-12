@@ -71,7 +71,7 @@ enum ViperLibraryNav {
             open(destination, service: owner.mediaLibraryService, in: owner.navigationController)
         }
         let image = UIImage(systemName: symbol,
-                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
+                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .regular))
         let button = UIBarButtonItem(image: image, primaryAction: action)
         switch destination {
         case .playlists: button.accessibilityLabel = NSLocalizedString("PLAYLISTS", comment: "")

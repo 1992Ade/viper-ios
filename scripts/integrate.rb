@@ -171,6 +171,11 @@ unless text.include?('ViperTabViewController()')
   tabs = /PlaylistViewController\(mediaLibraryService: mediaLibraryService\),\s*VLCServerListViewController\(medialibraryService: mediaLibraryService\),\s*SettingsController\(mediaLibraryService: mediaLibraryService\)/
   abort('tab list not found') unless text =~ tabs
   text = text.sub(tabs, 'ViperTabViewController()')
+  # The ViPER tab draws its own bar: no navigation controller around it (a
+  # hidden one still shifted the page down on first launch).
+  wrap = 'tabBarController.viewControllers = controllers.map { UINavigationController(rootViewController: $0) }'
+  abort('tab wrap not found') unless text.include?(wrap)
+  text = text.sub(wrap, 'tabBarController.viewControllers = controllers.map { $0 is ViperTabViewController ? $0 : UINavigationController(rootViewController: $0) }')
   index = 'tabBarController.selectedIndex = UserDefaults.standard.integer(forKey: kVLCTabBarIndex)'
   abort('tab index not found') unless text.include?(index)
   text = text.sub(index, 'tabBarController.selectedIndex = min(max(UserDefaults.standard.integer(forKey: kVLCTabBarIndex), 0), controllers.count - 1)')
@@ -315,7 +320,7 @@ unless text.include?('shadowColor = .clear')
   abort('nav appearance not found') unless text.include?(bar)
   text = text.sub(bar, "#{bar}\n        navBarAppearance.shadowColor = .clear")
   text = text.sub('navBarAppearance.titleTextAttributes = [.foregroundColor: PresentationTheme.current.colors.navigationbarTextColor]',
-                  'navBarAppearance.titleTextAttributes = [.foregroundColor: PresentationTheme.current.colors.navigationbarTextColor, .font: UIFont.systemFont(ofSize: 20, weight: .medium)]')
+                  'navBarAppearance.titleTextAttributes = [.foregroundColor: PresentationTheme.current.colors.navigationbarTextColor, .font: UIFont.systemFont(ofSize: 22)]')
   File.write(appearance, text)
 end
 text = File.read(coordinator)

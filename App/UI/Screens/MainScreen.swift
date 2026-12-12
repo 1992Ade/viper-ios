@@ -115,7 +115,7 @@ struct MainScreen: View {
             }
         }
         .padding(.trailing, 4)
-        .frame(height: 64)
+        .frame(height: ViperPlatform.isStandalone ? 64 : 44) // Player: same height as VLC's bars
         .background(VColor.primaryContainer.ignoresSafeArea(edges: .top))
     }
 

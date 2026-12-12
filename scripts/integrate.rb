@@ -165,10 +165,53 @@ end
 # --- ViPER tab, right after Audio
 coordinator = File.join(VLC, 'Sources', 'App', 'iOS', 'TabBarCoordinator.swift')
 text = File.read(coordinator)
+# Three tabs only: Video, Audio, ViPER. Playlists, Browse and Settings open
+# from the top bar of Video and Audio (ViperLibraryNav).
 unless text.include?('ViperTabViewController()')
-  anchor = 'AudioViewController(mediaLibraryService: mediaLibraryService),'
-  abort('tab anchor not found') unless text.include?(anchor)
-  File.write(coordinator, text.sub(anchor, "#{anchor}\n            ViperTabViewController(),"))
+  tabs = /PlaylistViewController\(mediaLibraryService: mediaLibraryService\),\s*VLCServerListViewController\(medialibraryService: mediaLibraryService\),\s*SettingsController\(mediaLibraryService: mediaLibraryService\)/
+  abort('tab list not found') unless text =~ tabs
+  text = text.sub(tabs, 'ViperTabViewController()')
+  index = 'tabBarController.selectedIndex = UserDefaults.standard.integer(forKey: kVLCTabBarIndex)'
+  abort('tab index not found') unless text.include?(index)
+  text = text.sub(index, 'tabBarController.selectedIndex = min(max(UserDefaults.standard.integer(forKey: kVLCTabBarIndex), 0), controllers.count - 1)')
+  # Home-screen shortcuts for the removed tabs: open them from Audio / Video.
+  { 'PlaylistViewController' => ['?? 2', 1, '.playlists'],
+    'VLCServerListViewController' => ['?? 3', 0, '.browse'] }.each do |klass, (fallback, tab, dest)|
+    old = /tabBarController\.selectedIndex = tabBarController\.viewControllers\?\.firstIndex\(where: \{ vc -> Bool in\s*vc is #{klass}\s*\}\) #{Regexp.escape(fallback)}/
+    abort("shortcut #{klass} not found") unless text =~ old
+    text = text.sub(old, "tabBarController.selectedIndex = #{tab}\n" \
+      "            if let nav = tabBarController.selectedViewController as? UINavigationController {\n" \
+      "                nav.popToRootViewController(animated: false)\n" \
+      "                ViperLibraryNav.open(#{dest}, service: mediaLibraryService, in: nav)\n" \
+      '            }')
+  end
+  File.write(coordinator, text)
+end
+
+# Video/Audio top bar: Playlists + Browse on the left, Settings on the right.
+media_vc = File.join(VLC, 'Sources', 'Media Library', 'MediaViewControllers', 'MediaViewController.swift')
+text = File.read(media_vc)
+unless text.include?('ViperLibraryNav')
+  anchor = 'mediaCategoryViewController.navigationItem.rightBarButtonItems = showButtons ? rightBarButtons : nil'
+  abort('media bar anchor not found') unless text.include?(anchor)
+  File.write(media_vc, text.sub(anchor, <<~SWIFT.chomp))
+    #{anchor}
+            if mediaCategoryViewController === self, !isEditing,
+               self is VideoViewController || self is AudioViewController {
+                navigationItem.leftBarButtonItems = ViperLibraryNav.leftItems(for: self)
+                navigationItem.rightBarButtonItems = [ViperLibraryNav.settingsItem(for: self)] + ((showButtons ? rightBarButtons : nil) ?? [])
+            }
+  SWIFT
+end
+
+# About: our own page (ViPER Player, based on VLC, credits, licences).
+settings_vc = File.join(VLC, 'Sources', 'Settings', 'Controller', 'SettingsController.swift')
+text = File.read(settings_vc)
+about = /let aboutController = AboutController\(\)\s*let aboutNavigationController = [^\n]*\n\s*present\(aboutNavigationController, animated: true\)/
+if text =~ about
+  File.write(settings_vc, text.sub(about, 'ViperAboutController.present(from: self)'))
+elsif !text.include?('ViperAboutController')
+  abort('about anchor not found')
 end
 
 # --- App name
@@ -177,6 +220,9 @@ system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleDisplayName #{DISPLAY_NAME
 system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleName #{DISPLAY_NAME}", plist) or abort('PlistBuddy failed')
 version = File.read(File.join(ROOT, 'VERSION')).strip
 system('/usr/libexec/PlistBuddy', '-c', "Set :CFBundleShortVersionString #{version}", plist) or abort('PlistBuddy failed')
+# VLC version shown in About ("Based on VLC for iOS 3.7.4"), expanded at build.
+system('/usr/libexec/PlistBuddy', '-c', 'Delete :VLCBaseVersion', plist, err: File::NULL)
+system('/usr/libexec/PlistBuddy', '-c', 'Add :VLCBaseVersion string $(MARKETING_VERSION)', plist) or abort('PlistBuddy failed')
 
 # --- Icons: app icon + tab bar image
 assets = File.join(VLC, 'Resources', 'iOS', 'Images.xcassets')
@@ -199,6 +245,16 @@ brand = File.join(ROOT, 'Resources', 'Branding')
   end
 end
 
+# Orange PNG icons (Wi-Fi sharing, network, edit and player menus…)
+# recoloured to ViPER violet (Resources/Branding/Recolored mirrors the asset
+# catalog layout).
+recolored = File.join(ROOT, 'Resources', 'Branding', 'Recolored')
+Dir[File.join(recolored, '**', '*.png')].each do |src|
+  dst = File.join(assets, src.delete_prefix(recolored + '/'))
+  abort("missing #{dst}") unless File.exist?(dst)
+  FileUtils.cp(src, dst)
+end
+
 # Launch screen background: ViPER icon background instead of VLC orange.
 launch = File.join(VLC, 'Resources', 'iOS', 'Launch Screen.storyboard')
 text = File.read(launch)
@@ -218,6 +274,55 @@ if text.include?('UIColor(0xFF8800)')
              .gsub('orangeDarkAccent: UIColor(0xD57200)', 'orangeDarkAccent: UIColor(0x6100ED)')
   File.write(theme, text)
 end
+# Top bars and pages like the ViPER tab: bar = ViPER primaryContainer with
+# onPrimaryContainer title/icons, page = ViPER surface (Material 3 palette of
+# App/UI/Components/Theme.swift). The black theme keeps its black page.
+text = File.read(theme)
+unless text.include?('navigationbarColor: UIColor(0xE8DDFF)')
+  palettes = {
+    'brightPalette' => { 'navigationbarColor' => '0xE8DDFF', 'navigationbarTextColor' => '0x21005E',
+                         'background' => '0xFFFBFE', 'cellBackgroundA' => '0xFFFBFE', 'cellBackgroundB' => '0xECE6F0',
+                         'separatorColor' => '0xE7E0EC', 'mediaCategorySeparatorColor' => '0xE7E0EC',
+                         'tabBarColor' => '0xF3EDF7' },
+    'darkPalette' => { 'navigationbarColor' => '0x4F00C9', 'navigationbarTextColor' => '0xE8DDFF',
+                       'background' => '0x1C1B1F', 'cellBackgroundA' => '0x1C1B1F', 'cellBackgroundB' => '0x36343B',
+                       'separatorColor' => '0x2B2930', 'mediaCategorySeparatorColor' => '0x2B2930',
+                       'tabBarColor' => '0x211F26' },
+    'blackPalette' => { 'navigationbarColor' => '0x4F00C9', 'navigationbarTextColor' => '0xE8DDFF' }
+  }
+  palettes.each do |name, fields|
+    start = text.index("let #{name} = ColorPalette(") or abort("#{name} not found")
+    stop = text.index("\n\n", start)
+    block = text[start...stop]
+    fields.each do |field, hex|
+      re = /#{field}: UIColor\(0x[0-9A-F]{6}\)/
+      abort("#{name}.#{field} not found") unless block =~ re
+      block = block.sub(re, "#{field}: UIColor(#{hex})")
+    end
+    text = text[0...start] + block + text[stop..]
+  end
+  File.write(theme, text)
+end
+# Bar buttons take the title colour (ViPER bar icons), no hairline under the
+# bar, title weight like the ViPER bar.
+appearance = File.join(VLC, 'Sources', 'Helpers', 'AppearanceManager.swift')
+text = File.read(appearance)
+unless text.include?('shadowColor = .clear')
+  tint = 'UINavigationBar.appearance().tintColor = theme.colors.orangeUI'
+  abort('nav tint not found') unless text.include?(tint)
+  text = text.sub(tint, 'UINavigationBar.appearance().tintColor = theme.colors.navigationbarTextColor')
+  bar = 'navBarAppearance.backgroundColor = PresentationTheme.current.colors.navigationbarColor'
+  abort('nav appearance not found') unless text.include?(bar)
+  text = text.sub(bar, "#{bar}\n        navBarAppearance.shadowColor = .clear")
+  text = text.sub('navBarAppearance.titleTextAttributes = [.foregroundColor: PresentationTheme.current.colors.navigationbarTextColor]',
+                  'navBarAppearance.titleTextAttributes = [.foregroundColor: PresentationTheme.current.colors.navigationbarTextColor, .font: UIFont.systemFont(ofSize: 20, weight: .medium)]')
+  File.write(appearance, text)
+end
+text = File.read(coordinator)
+nav_tint = 'navController.navigationBar.tintColor = colors.orangeUI'
+abort('coordinator nav tint not found') unless text.include?(nav_tint) || text.include?('navigationBar.tintColor = colors.navigationbarTextColor')
+File.write(coordinator, text.sub(nav_tint, 'navController.navigationBar.tintColor = colors.navigationbarTextColor'))
+
 # Hard-coded orange: onboarding text colour (ObjC), and every orange colour
 # in the interface files ("Learn more" button, mini player progress bar,
 # migration screen, selection overlays…).

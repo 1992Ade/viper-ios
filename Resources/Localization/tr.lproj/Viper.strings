@@ -286,3 +286,12 @@
 "files_help_title" = "Dosyalarınızı ekleyin";
 "files_help_message" = "Müziklerinizi ve videolarınızı ViPER Player klasörüne koyun:\n\n• Mac: Finder → iPhone'unuz → Dosyalar → ViPER Player\n• Windows: iTunes → iPhone'unuz → Dosya Paylaşımı → ViPER Player\n• iPhone: Dosyalar uygulaması → iPhone'umda → ViPER Player\n\nArdından arşivde görünürler.";
 "system_tweak_provider" = "Yükleyen";
+
+/* ViPER Player About screen */
+"about_title" = "Hakkında";
+"about_tagline" = "ViPER ses efekti motoru yerleşik medya oynatıcı.";
+"about_based_on" = "VideoLAN'ın iOS için VLC %@ sürümüne dayanır.";
+"about_license" = "Kısmen açık kaynak: uygulama kodu GPL-3.0 lisanslıdır, ViPERDSP motoru yalnızca ticari olmayan kullanım içindir. ViPER Player ücretsizdir ve satılamaz.";
+"about_credits" = "Katkıda bulunanlar";
+"about_source" = "Kaynak kodu";
+"about_done" = "Bitti";

@@ -330,3 +330,12 @@
 "files_help_title" = "新增檔案";
 "files_help_message" = "將音樂和影片放入 ViPER Player 資料夾：\n\n• Mac：訪達 → 你的 iPhone → 檔案 → ViPER Player\n• Windows：iTunes → 你的 iPhone → 檔案共享 → ViPER Player\n• iPhone：“檔案”App → 我的 iPhone → ViPER Player\n\n隨後它們會出現在媒體庫中。";
 "system_tweak_provider" = "安裝來源";
+
+/* ViPER Player About screen */
+"about_title" = "關於";
+"about_tagline" = "內建 ViPER 音效引擎的媒體播放器。";
+"about_based_on" = "基於 VideoLAN 的 VLC for iOS %@。";
+"about_license" = "部分開源：App 程式碼採用 GPL-3.0，ViPERDSP 引擎僅限非商業用途。ViPER Player 免費，不得出售。";
+"about_credits" = "致謝";
+"about_source" = "原始碼";
+"about_done" = "完成";

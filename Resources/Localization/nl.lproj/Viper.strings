@@ -286,3 +286,12 @@
 "files_help_title" = "Bestanden toevoegen";
 "files_help_message" = "Zet je muziek en video's in de map ViPER Player:\n\n• Mac: Finder → je iPhone → Bestanden → ViPER Player\n• Windows: iTunes → je iPhone → Bestandsdeling → ViPER Player\n• iPhone: Bestanden-app → Op mijn iPhone → ViPER Player\n\nDaarna verschijnen ze in de bibliotheek.";
 "system_tweak_provider" = "Geïnstalleerd door";
+
+/* ViPER Player About screen */
+"about_title" = "Over";
+"about_tagline" = "Mediaspeler met ingebouwde ViPER-audio-effectengine.";
+"about_based_on" = "Gebaseerd op VLC voor iOS %@ van VideoLAN.";
+"about_license" = "Gedeeltelijk open source: de app-code valt onder GPL-3.0 en de ViPERDSP-engine is alleen voor niet-commercieel gebruik. ViPER Player is gratis en mag niet verkocht worden.";
+"about_credits" = "Credits";
+"about_source" = "Broncode";
+"about_done" = "Gereed";

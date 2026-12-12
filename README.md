@@ -4,7 +4,7 @@ ViPER4Android's audio engine and full settings interface, on iOS. Two apps, same
 
 | | **ViPER Player** | **ViPER4iOS** |
 |---|---|---|
-| What it is | A music/video player (based on VLC for iOS) with a **ViPER** tab | A standalone ViPER manager app, no player |
+| What it is | A music/video player (based on VLC for iOS) with three tabs: Video, Audio and **ViPER** (playlists, browse and settings in the top bar) | A standalone ViPER manager app, no player |
 | For whom | Everyone — no jailbreak needed | Jailbroken devices (rootless or roothide, iOS 15+) |
 | What ViPER processes | Audio played in ViPER Player; with the optional tweak, **every app** | **Every app**, system-wide |
 | How to get it | `ViPER-Player-v<version>.ipa`, sideloaded (iOS 14+) | `ViPER4iOS-v<version>-roothide.deb` or `-rootless.deb`, from a package manager |
@@ -107,7 +107,7 @@ How it works:
 | Audio tap: wraps the render callback VLC installs on its RemoteIO unit | `Engine/ViperAudioTap.*`, `Engine/ViperBootstrap.m` |
 | ViPER4Android port (params, presets, prefs, view model, UI) | `App/` |
 | Strings (converted from ViPER4Android, plus translations) | `Resources/Localization`, `scripts/convert_strings.py` |
-| Xcode integration into vlc-ios (tab, name, icon, ViPER colours, no VLC branding or donation screens) | `scripts/integrate.rb`, `Resources/Branding`, `Resources/Icon` |
+| Xcode integration into vlc-ios (tabs, top bars, About page, name, icon, ViPER colours, no VLC branding or donation screens) | `scripts/integrate.rb`, `Resources/Branding`, `Resources/Icon` |
 | App ↔ tweak contract | `Shared/ViperLinkProtocol.h`, `Engine/ViperSystemLink.*` |
 | Jailbreak tweak (mediaserverd hook + SpringBoard relay, Theos) | `jailbreak/` |
 | ViPER4iOS app (same `App/` sources, built with `VIPER_STANDALONE`) and its package | `Standalone/`, `scripts/make_standalone.rb`, `scripts/package_standalone.sh` |

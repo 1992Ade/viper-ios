@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/icon.png" width="128" alt="ViPER icon">
+</p>
+
 # ViPER Player & ViPER4iOS
 
 ViPER4Android's audio engine and full settings interface, on iOS. Two apps, same ViPER:

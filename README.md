@@ -4,6 +4,11 @@
 
 # ViPER Player & ViPER4iOS
 
+> **On iOS 12+ (jailbroken + AppSync)?** This repository covers the
+> iOS 14+ version only. The iOS 12+ version, with its install tutorial
+> and limitations, is in
+> **[Versions for iOS 12+ (Jailbreak + AppSync)](https://github.com/1992Ade/Versions_for_iOS12_Jailbreak_and_AppSync)**.
+
 ViPER4Android's audio engine and full settings interface, on iOS. Two apps, same ViPER:
 
 | | **ViPER Player** | **ViPER4iOS** |
